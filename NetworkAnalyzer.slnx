@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="src/NetworkAnalyzer/NetworkAnalyzer.csproj" />
+  <Project Path="src/NetworkAnalyzer.Window/NetworkAnalyzer.Window.csproj" />
   <Project Path="tests/NetworkAnalyzer.Tests/NetworkAnalyzer.Tests.csproj" />
 </Solution>

@@ -15,6 +15,8 @@ NetworkAnalyzer.exe            # opens http://127.0.0.1:8765 in the browser
 NetworkAnalyzer.exe --no-browser --port 8765
 ```
 
+Windowed build (no browser, same engine, any free port): `NetworkAnalyzerWindow.exe`, built with `dotnet publish src/NetworkAnalyzer.Window -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`. It needs the WebView2 runtime (included in Windows 11).
+
 From the sources: `dotnet run --project src/NetworkAnalyzer`. Closing the window (or Ctrl+C) stops the running monitoring cleanly.
 
 Data: `%LOCALAPPDATA%\NetworkAnalyzer` (one session = `sessions\<n>.meta.json` + `<n>.jsonl`, plus `config.json`). Set `NA_DATA` to change the folder. Nothing is sent anywhere else.

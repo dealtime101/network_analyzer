@@ -1,0 +1,51 @@
+using Microsoft.Web.WebView2.WinForms;
+using NetworkAnalyzer;
+
+namespace NetworkAnalyzer.Window;
+
+static class Program
+{
+    [STAThread]
+    static int Main()
+    {
+        ApplicationConfiguration.Initialize();
+        // The engine is the one of NetworkAnalyzer.exe; port 0 = any free port, so several windows never clash.
+        var app = new App();
+        var (web, port) = Api.StartAsync(app, 0).GetAwaiter().GetResult();
+        var view = new WebView2 { Dock = DockStyle.Fill };
+        var form = new Form { Text = $"Network Analyzer {AppVersion.Display}", Width = 1280, Height = 860, StartPosition = FormStartPosition.CenterScreen };
+        form.Controls.Add(view);
+        form.Load += async (_, _) =>
+        {
+            try
+            {
+                await view.EnsureCoreWebView2Async();
+                // The page lives on the loopback server: anything else (a link in the report, say) goes to the real browser.
+                view.CoreWebView2.NewWindowRequested += (_, e) => { e.Handled = true; OpenExternal(e.Uri); };
+                view.CoreWebView2.NavigationStarting += (_, e) =>
+                {
+                    if (!e.Uri.StartsWith($"http://127.0.0.1:{port}", StringComparison.Ordinal)) { e.Cancel = true; OpenExternal(e.Uri); }
+                };
+                view.CoreWebView2.Navigate($"http://127.0.0.1:{port}");
+            }
+            catch (Exception ex)  // no WebView2 runtime (Windows 10 without Edge): say so, point to the browser build
+            {
+                MessageBox.Show($"The WebView2 runtime is missing or failed to start:\n{ex.Message}\n\nInstall it from https://go.microsoft.com/fwlink/p/?LinkId=2124703, or use NetworkAnalyzer.exe (browser).", "Network Analyzer");
+                form.Close();
+            }
+        };
+        Application.Run(form);
+        // Closing the window ends the running measurement cleanly, like Ctrl+C on the console build.
+        try { app.StopSessionAsync().GetAwaiter().GetResult(); }
+        catch (Exception e) { MessageBox.Show($"Closing the running session failed: {e.Message}", "Network Analyzer"); }
+        web.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        return 0;
+    }
+
+    static void OpenExternal(string url)
+    {
+        // Only web links: never hand an arbitrary scheme (file:, ms-*:) to the shell.
+        if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+    }
+}

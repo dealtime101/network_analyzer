@@ -71,7 +71,7 @@ public sealed class LoadStatus
 /// throughput is the median of the seconds after 3 s of ramp-up. Uploaded bytes include a socket buffer, so very short phases
 /// slightly overestimate. Limits: throughput can be capped by the server, the Wi-Fi or the PC: results are INDICATIVE.
 /// </summary>
-public sealed class LoadTest
+public sealed class LoadTest : IDisposable
 {
     public const int WarmupS = 3;
     const int Chunk = 65536;
@@ -148,11 +148,11 @@ public sealed class LoadTest
                 State = state, Phase = phase, PhaseLabel = phase != null ? Loc.T("phase." + phase) : null,
                 ElapsedS = state == "running" ? clock.Elapsed.TotalSeconds : null, TotalS = cfg.Phases.Sum(p => p.DurationS),
                 CurrentMbps = current / 1e6, Errors = errors.Take(3).ToList(),
-                Results = results.Select(r => { var c = (PhaseMeta)Clone(r); c.Label = Loc.T("phase." + r.Name); return c; }).ToList(),
+                Results = results.Select(r => { var c = Clone(r); c.Label = Loc.T("phase." + r.Name); return c; }).ToList(),
             };
     }
 
-    static object Clone(PhaseMeta m) => Json.From<PhaseMeta>(Json.To(m))!;
+    static PhaseMeta Clone(PhaseMeta m) => Json.From<PhaseMeta>(Json.To(m))!;
 
     // -------------------------------------------------------------- execution
     async Task RunAsync()
@@ -182,6 +182,13 @@ public sealed class LoadTest
         phase = null;
         current = 0;
         // a test runs once: release its sockets and token source now instead of leaving them to the finaliser
+        Dispose();
+    }
+
+    /// <summary>Releases the sockets and the token source. The test does it itself when it ends; a test that was never started
+    /// (or whose owner lets go of it early) is released by calling this. Safe to call twice.</summary>
+    public void Dispose()
+    {
         http.Dispose();
         cancel.Dispose();
     }
@@ -203,12 +210,12 @@ public sealed class LoadTest
         using var phaseCts = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
         phaseCts.CancelAfter(TimeSpan.FromSeconds(dur));
         var ct = phaseCts.Token;
-        var workers = Enumerable.Range(0, cfg.Streams).Select(_ => Task.Run(() => direction == "down" ? DownWorker(cap, ct, bytes) : UpWorker(cap, ct, bytes))).ToList();
+        var workers = Enumerable.Range(0, cfg.Streams).Select(_ => Task.Run(() => direction == "down" ? DownWorker(cap, bytes, ct) : UpWorker(cap, bytes, ct))).ToList();
         var rates = new List<double>();
         var all = new List<double>();
         long lastN = 0;
         double lastT = 0;
-        while (!Stopped(cap, ct, bytes))
+        while (!Stopped(cap, bytes, ct))
         {
             try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { break; }
             double now = sw.Elapsed.TotalSeconds;
@@ -244,7 +251,7 @@ public sealed class LoadTest
         return res;
     }
 
-    static bool Stopped(long cap, CancellationToken ct, Counter bytes) => ct.IsCancellationRequested || Interlocked.Read(ref bytes.N) >= cap;
+    static bool Stopped(long cap, Counter bytes, CancellationToken ct) => ct.IsCancellationRequested || Interlocked.Read(ref bytes.N) >= cap;
 
     /// <summary>Takes up to <paramref name="want"/> bytes from the volume budget in one atomic step; 0 when the cap is reached.
     /// Several streams therefore never count more than the cap together.</summary>
@@ -260,11 +267,11 @@ public sealed class LoadTest
 
     void AddError(Exception e) { lock (gate) errors.Add($"{e.GetType().Name}: {e.Message}"); }
 
-    async Task DownWorker(long cap, CancellationToken ct, Counter bytes)
+    async Task DownWorker(long cap, Counter bytes, CancellationToken ct)
     {
         int fails = 0;
         var buf = new byte[Chunk];
-        while (!Stopped(cap, ct, bytes) && fails < 5)
+        while (!Stopped(cap, bytes, ct) && fails < 5)
         {
             try
             {
@@ -272,7 +279,7 @@ public sealed class LoadTest
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (resp.StatusCode != HttpStatusCode.OK) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}");
                 await using var s = await resp.Content.ReadAsStreamAsync(ct);
-                while (!Stopped(cap, ct, bytes))
+                while (!Stopped(cap, bytes, ct))
                 {
                     int want = Reserve(bytes, cap, buf.Length);
                     if (want == 0) break;
@@ -322,17 +329,17 @@ public sealed class LoadTest
         protected override bool TryComputeLength(out long length) { length = size; return true; }
     }
 
-    async Task UpWorker(long cap, CancellationToken ct, Counter bytes)
+    async Task UpWorker(long cap, Counter bytes, CancellationToken ct)
     {
         int fails = 0;
         var block = new byte[Chunk];
         Random.Shared.NextBytes(block);  // incompressible
-        while (!Stopped(cap, ct, bytes) && fails < 5)
+        while (!Stopped(cap, bytes, ct) && fails < 5)
         {
             try
             {
                 using var req = new HttpRequestMessage(HttpMethod.Post, cfg.BaseUrl + "/__up") { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
-                req.Content = new BodyContent(10_000_000, block, () => Stopped(cap, ct, bytes), want => Reserve(bytes, cap, want));
+                req.Content = new BodyContent(10_000_000, block, () => Stopped(cap, bytes, ct), want => Reserve(bytes, cap, want));
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}");  // a refused upload is a failure, as for the download
                 await resp.Content.ReadAsByteArrayAsync(ct);

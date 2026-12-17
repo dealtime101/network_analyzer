@@ -59,7 +59,7 @@ public sealed class SessionStore
             // never below what was handed out before, even if that session was deleted (an export or a link may still name it)
             var counter = Path.Combine(dir, "last_id.txt");
             int last = 0;
-            try { int.TryParse(File.ReadAllText(counter).Trim(), out last); } catch (IOException) { }
+            try { if (!int.TryParse(File.ReadAllText(counter).Trim(), out last)) last = 0; } catch (IOException) { }
             int id = Math.Max(last, Directory.EnumerateFiles(dir, "*.meta.json").Select(f => int.TryParse(Path.GetFileName(f).Split('.')[0], out var n) ? n : 0).DefaultIfEmpty(0).Max()) + 1;
             while (true)  // reserve it atomically: another process on the same folder cannot get the same number
             {

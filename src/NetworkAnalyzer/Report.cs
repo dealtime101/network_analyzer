@@ -30,11 +30,13 @@ public static class Report
     }
 
     // ------------------------------------------------------------------ exports
+    static readonly System.Buffers.SearchValues<char> CsvSpecial = System.Buffers.SearchValues.Create(",\"\n\r");
+
     static string Csv(string? s)
     {
         s ??= "";
         if (s.Length > 0 && "=+-@\t\r".Contains(s[0])) s = "'" + s;  // spreadsheet formula protection
-        return s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+        return s.AsSpan().IndexOfAny(CsvSpecial) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
     }
 
     /// <summary>One row per measurement. Column names and series names are fixed English identifiers (data, not display text).</summary>

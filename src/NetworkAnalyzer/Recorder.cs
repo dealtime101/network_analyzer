@@ -46,7 +46,7 @@ public sealed class RecorderStatus
 /// Traffic generated in normal monitoring: ~1 ping/s per target (≈ 100 bytes) + 1 DNS query / 5 s
 /// + every 15 s two "cold" queries (the system resolver and the 1.1.1.1 reference) = a few KB/s.
 /// </summary>
-public sealed class Recorder
+public sealed class Recorder : IDisposable
 {
     public const double Interval = 1.0;
     public const double GapS = 8.0;      // abnormal delay between two measurements = sleep / freeze of the system
@@ -54,6 +54,8 @@ public sealed class Recorder
     /// <summary>The display name of a target is derived from its id and host (Target.Label), not stored here.</summary>
     public static readonly (string Id, string Host)[] InternetTargets = { ("cloudflare", "1.1.1.1"), ("google", "8.8.8.8"), ("quad9", "9.9.9.9") };
     static readonly string[] HitNames = { "www.wikipedia.org", "www.microsoft.com", "www.cloudflare.com", "www.mozilla.org" };
+    static readonly string[] WriteFailedNote = { "write_failed" };
+    static readonly string[] SamplesDroppedNote = { "samples_dropped" };
 
     readonly SessionStore store;
     readonly object gate = new();
@@ -264,6 +266,12 @@ public sealed class Recorder
     }
 
     public void Stop() => StopAsync().GetAwaiter().GetResult();
+
+    /// <summary>Releases the token source of the last session. Stop the session first: a running one is not interrupted here.</summary>
+    public void Dispose()
+    {
+        lock (gate) { if (!Running) { cts?.Dispose(); cts = null; } }
+    }
 
     // ------------------------------------------------------------------ phases (saturation test)
     public void BeginPhase(string name, PhaseMeta? meta = null)
@@ -579,7 +587,7 @@ public sealed class Recorder
                 Running = Running, Sid = Sid, Started = Started, PlannedS = PlannedS,
                 RemainingS = Running ? Math.Max(0, Started + PlannedS - Clock.Now()) : 0,
                 // a failed disk write is shown to the user as it happens, not only discovered when the session is read back
-                Notes = notes.Concat(writer?.Failure != null ? new[] { "write_failed" } : Array.Empty<string>()).Concat(writer?.Dropped > 0 ? new[] { "samples_dropped" } : Array.Empty<string>()).Distinct().Select(c => Loc.T("note." + c)).ToList(), Phase = curPhase?.Name,
+                Notes = notes.Concat(writer?.Failure != null ? WriteFailedNote : Array.Empty<string>()).Concat(writer?.Dropped > 0 ? SamplesDroppedNote : Array.Empty<string>()).Distinct().Select(c => Loc.T("note." + c)).ToList(), Phase = curPhase?.Name,
                 Marks = marks.TakeLast(50).ToList(), Phases = phases.TakeLast(20).ToList(),
             };
     }

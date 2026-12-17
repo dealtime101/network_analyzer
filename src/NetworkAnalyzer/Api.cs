@@ -157,7 +157,7 @@ public static class Api
                 return new
                 {
                     now = Clock.Now(), status = rec.Status(), stats = rec.Running ? rec.LiveStats(60) : new Dictionary<string, LiveTarget>(),
-                    series = rec.LiveSince(since), loadtest = app.Load?.Status(), targets = rec.Targets, version = AppVersion.Short, data_dir = app.Store.DataDir,
+                    series = rec.LiveSince(since), loadtest = app.Load?.Status(), targets = rec.Targets, version = AppVersion.Semver, data_dir = app.Store.DataDir,
                 };
             }
             if (path == "/api/config")
@@ -198,7 +198,7 @@ public static class Api
                 if (sub == "export" && ext == "json")
                     return new Raw(Encoding.UTF8.GetBytes(Report.ExportJson(d, a)), "application/json; charset=utf-8", new() { ["Content-Disposition"] = $"attachment; filename=\"session_{sid}.json\"" });
                 if (sub == "report" && ext == "html")
-                    return new Raw(Encoding.UTF8.GetBytes(Report.Html(d, a, app.CfgFor(d), app.ShotsForReport(), AppVersion.Short)), "text/html; charset=utf-8",
+                    return new Raw(Encoding.UTF8.GetBytes(Report.Html(d, a, app.CfgFor(d), app.ShotsForReport(), AppVersion.Semver)), "text/html; charset=utf-8",
                         new() { ["Content-Disposition"] = $"inline; filename=\"report_session_{sid}.html\"" });
             }
             throw new ApiException(Loc.T("err.not_found"), 404);

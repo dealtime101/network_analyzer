@@ -23,7 +23,7 @@ public static class AppVersion
 {
     /// <summary>"1.0.0+abc1234" (version of the csproj + commit given at publish time).</summary>
     public static string Display { get; } = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
-    public static string Short => Display.Split('+')[0];
+    public static string Semver =>Display.Split('+')[0];
 }
 
 public sealed class SessionSummary
@@ -328,13 +328,13 @@ public sealed class App
     {
         if (name is null || !ShotRx.IsMatch(name)) throw new ApiException(Loc.T("err.invalid_name"));
         Config.Update(c => c.Router?.Screenshots.RemoveAll(n => n == name));
-        try { File.Delete(Path.Combine(ShotsDir(), name)); } catch (IOException) { }
+        try { File.Delete(Path.Combine(ShotsDir(), Path.GetFileName(name))); } catch (IOException) { }
     }
 
     public (byte[] Bytes, string Mime)? ReadShot(string name)
     {
         if (!ShotRx.IsMatch(name)) return null;
-        var p = Path.Combine(ShotsDir(), name);
+        var p = Path.Combine(ShotsDir(), Path.GetFileName(name));  // ShotRx already allows no separator; GetFileName keeps it so if the pattern is ever loosened
         if (!File.Exists(p)) return null;
         return (File.ReadAllBytes(p), "image/" + (name.EndsWith(".png") ? "png" : name.EndsWith(".jpg") ? "jpeg" : "webp"));
     }
@@ -348,11 +348,14 @@ public sealed class App
     }
 
     // ------------------------------------------------------------------ settings
+    static readonly string[] HostKeys = { "custom_target", "gateway_override" };
+    static readonly string[] PlanKeys = { "plan_down_mbps", "plan_up_mbps" };
+
     public AppConfig SaveConfig(JsonObject body)
     {
         return Config.Update(c =>
         {
-            foreach (var k in new[] { "custom_target", "gateway_override" })
+            foreach (var k in HostKeys)
             {
                 if (!body.ContainsKey(k)) continue;
                 var raw = body[k];
@@ -365,7 +368,7 @@ public sealed class App
                 }
                 else c.GatewayOverride = v;
             }
-            foreach (var k in new[] { "plan_down_mbps", "plan_up_mbps" })
+            foreach (var k in PlanKeys)
             {
                 if (!body.ContainsKey(k)) continue;
                 double? v = body[k] is JsonValue jv && jv.TryGetValue<string>(out var s) && s == "" ? null : Num(body[k]);

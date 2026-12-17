@@ -24,7 +24,7 @@ static class Program
                 view.CoreWebView2.NewWindowRequested += (_, e) => { e.Handled = true; OpenExternal(e.Uri); };
                 view.CoreWebView2.NavigationStarting += (_, e) =>
                 {
-                    // Parsed components, not a string prefix: "http://127.0.0.1:PORT@evil.com/" and "…:PORT0" must not pass.
+                    // Parsed components, not a string prefix: a loopback URL whose "port" is really userinfo for another host, or a longer port number, must not pass.
                     if (!(Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == "http" && u.Host == "127.0.0.1" && u.Port == port && string.IsNullOrEmpty(u.UserInfo)))
                     { e.Cancel = true; OpenExternal(e.Uri); }
                 };

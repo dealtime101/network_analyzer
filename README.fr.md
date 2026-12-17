@@ -8,7 +8,7 @@ English: see [README.md](README.md) (full documentation).
 
 Prérequis : runtime **.NET 10** (ASP.NET Core).
 
-```
+```text
 NetworkAnalyzer.exe            # ouvre http://127.0.0.1:8765 dans le navigateur
 NetworkAnalyzer.exe --no-browser --port 8765
 ```

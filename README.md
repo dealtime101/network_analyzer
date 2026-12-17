@@ -10,7 +10,7 @@ Français : voir [README.fr.md](README.fr.md).
 
 Requirement: the **.NET 10** runtime (ASP.NET Core).
 
-```
+```text
 NetworkAnalyzer.exe            # opens http://127.0.0.1:8765 in the browser
 NetworkAnalyzer.exe --no-browser --port 8765
 ```
@@ -31,7 +31,7 @@ Data: `%LOCALAPPDATA%\NetworkAnalyzer` (one session = `sessions\<n>.meta.json` +
 ## What is measured, and how
 
 | Measurement | Method | Rights |
-|---|---|---|
+| --- | --- | --- |
 | Latency | `System.Net.NetworkInformation.Ping` (Windows ICMP API, ≈ 1 ms; "<1 ms" = 0.5 ms), 1 request/s/target; TCP fallback if ICMP is silent | no |
 | DNS | direct UDP/53 query to the configured resolver (Windows' cache bypassed) + "cold" test + 1.1.1.1 reference | no |
 | Interfaces, gateway, DNS, VPN | `NetworkInterface`; the interface really used = `GetBestInterface` towards 1.1.1.1 | no |
@@ -57,7 +57,7 @@ The application **does not connect to the router** (no common documented TP-Link
 
 ## Development
 
-```
+```text
 dotnet test        # 135 tests: statistics, parsers, DNS, 11 simulated incident scenarios, localization, load test (fake server), report, API
 ```
 

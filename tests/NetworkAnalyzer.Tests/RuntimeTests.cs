@@ -1607,7 +1607,7 @@ public class ServerTests : IAsyncLifetime
     public async Task ConfigNeverStoresCredentials()
     {
         // distinctive secrets (a one-letter value would match anything), under the three usual credential keys, plus the same values under unrelated keys
-        var secrets = new[] { "pw-Zx81-secret", "tok-9f3a-secret", "cookie-7b21-secret" };
+        var secrets = new[] { "pw-Zx81-secret", "tok-9f3a-secret", "cookie-7b21-secret" };   // gitleaks:allow (fake values: the test checks they are never stored)
         var (code, _) = await Call("/api/config", new { router = new { model = "X", password = secrets[0], token = secrets[1], cookie = secrets[2], notes = "plain note", qos_type = "priority" } });
         Assert.Equal(200, code);
         var raw = File.ReadAllText(Path.Combine(dir, "config.json"));

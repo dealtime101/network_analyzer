@@ -51,6 +51,13 @@ public class LocalizationTests
     }
 
     [Fact]
+    public void NoTranslationKeyIsRegisteredTwice()
+    {
+        _ = Loc.T("test.force.static.init");   // the registration runs with the static constructor
+        Assert.True(Loc.DuplicateKeys.Count == 0, "keys registered twice (the second text would be silently lost): " + string.Join(", ", Loc.DuplicateKeys));
+    }
+
+    [Fact]
     public void AMissingKeyIsRecordedOncePerKeyAndStillVisible()
     {
         var key = "test.missing." + Guid.NewGuid().ToString("N");

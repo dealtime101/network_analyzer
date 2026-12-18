@@ -24,7 +24,18 @@ public static partial class Loc
         RegisterReport();
     }
 
-    static void Add(string key, string en, string fr) => table[key] = (en, fr);
+    static readonly List<string> duplicates = new();
+
+    /// <summary>Keys registered more than once (the first text is kept). Each is also written to stderr; a test requires the list to be empty.
+    /// No exception here: thrown from the static constructor it would make the whole class unusable.</summary>
+    public static IReadOnlyList<string> DuplicateKeys => duplicates;
+
+    static void Add(string key, string en, string fr)
+    {
+        if (table.TryAdd(key, (en, fr))) return;
+        duplicates.Add(key);
+        Console.Error.WriteLine($"[loc] key registered twice: {key}");
+    }
 
     public static string Normalize(string? lang) => lang != null && lang.StartsWith("fr", StringComparison.OrdinalIgnoreCase) ? "fr" : "en";
 

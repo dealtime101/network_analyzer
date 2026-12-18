@@ -243,7 +243,9 @@ public sealed class SessionWriter
     /// <summary>False once the writer stopped (finished or failed).</summary>
     public bool IsAccepting => Failure is null && !ch.Reader.Completion.IsCompleted;
 
-    void Put(string line) { if (!ch.Writer.TryWrite(line) && !ch.Reader.Completion.IsCompleted) Interlocked.Increment(ref dropped); }   // a finished or failed writer is reported by Failure, not counted here
+    // A failed writer is reported by Failure, not counted here. Failure is tested rather than Reader.Completion alone: after a failure with lines still queued
+    // nobody reads them, Completion never ends, and every later line would be counted as "disk too slow".
+    void Put(string line) { if (!ch.Writer.TryWrite(line) && Failure is null && !ch.Reader.Completion.IsCompleted) Interlocked.Increment(ref dropped); }
 
     public void Sample(double t, string series, double? v, bool ok, string info) => Put(JsonSerializer.Serialize(new object?[] { "s", Math.Round(t, 3), series, v.HasValue && double.IsFinite(v.Value) ? Math.Round(v.Value, 3) : null, ok ? 1 : 0, info }));  // NaN/Infinity are not JSON numbers
     public void Mark(double t, string kind, string note) => Put(JsonSerializer.Serialize(new object?[] { "m", t, kind, note }));

@@ -232,6 +232,8 @@ public sealed class App
         return a.Metrics;
     }
 
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> failedAnalysis = new();
+
     public List<SessionSummary> Sessions()
     {
         var res = new List<SessionSummary>();
@@ -239,10 +241,14 @@ public sealed class App
         {
             bool running = Rec.Running && Rec.Sid == h.Id;
             var m = h.Meta.Metrics;
-            if (m is null && !running && h.Ended != null)
+            if (m is null && !running && h.Ended != null && !failedAnalysis.ContainsKey(h.Id))
             {
                 try { m = PersistMetrics(h.Id); }
-                catch (Exception) { }  // one unreadable session must not hide all the others: it is listed without metrics
+                catch (Exception e)  // one unreadable session must not hide all the others: it is listed without metrics...
+                {
+                    failedAnalysis.TryAdd(h.Id, 0);   // ...is not analysed again at every listing (until the next start)...
+                    LogError("ANALYSE", $"session {h.Id}", e);   // ...and leaves a trace for whoever looks for the cause
+                }
             }
             res.Add(new SessionSummary { Id = h.Id, Started = h.Started, Ended = h.Ended, Label = h.Label, Link = h.Link, PlannedS = h.PlannedS, Running = running, Metrics = m, Loadtest = h.Meta.Loadtest != null });
         }

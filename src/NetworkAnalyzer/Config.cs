@@ -126,9 +126,10 @@ public sealed class ConfigStore
                 try
                 {
                     // once per distinct content: reading the same bad file again must not pile up copies
-                    bool kept = Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".corrupt-*").Any(f => File.ReadAllText(f) == text);
-                    if (!kept) File.WriteAllText(backup, text, new UTF8Encoding(false));
-                    Console.Error.WriteLine($"[config] {path} is not valid JSON ({e.Message}); a copy was kept as {backup}, defaults are used");
+                    var existing = Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".corrupt-*").FirstOrDefault(f => File.ReadAllText(f) == text);
+                    if (existing is null) File.WriteAllText(backup, text, new UTF8Encoding(false));
+                    // the file that really holds the copy: the one just written, or the identical one kept earlier under another timestamp
+                    Console.Error.WriteLine($"[config] {path} is not valid JSON ({e.Message}); a copy is in {existing ?? backup}, defaults are used");
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

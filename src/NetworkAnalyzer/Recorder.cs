@@ -193,7 +193,24 @@ public sealed class Recorder : IDisposable
         }
     }
 
-    void AddNote(string n) { lock (gate) notes.Add(n); }
+    void AddNote(string n) { lock (gate) if (!notes.Contains(n)) notes.Add(n); }
+
+    /// <summary>Runs a measuring loop; an unexpected exception is written to stderr and flagged in the session's notes at once (not only at the stop),
+    /// then the loop is started again after a pause: one bad moment must not leave hours without that measurement.</summary>
+    async Task Supervise(string name, Func<Task> loop, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try { await loop(); return; }
+            catch (OperationCanceledException) { return; }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"[recorder] measurement '{name}' crashed and is restarted: {e}");
+                AddNote("task_failed");
+                try { await Task.Delay(TimeSpan.FromSeconds(5), ct); } catch (OperationCanceledException) { return; }
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ life cycle
     public int Start(EnvInfo env, List<Target> targets, double minutes, string label = "", string link = "auto", ConfigSnapshot? snap = null)
@@ -221,11 +238,11 @@ public sealed class Recorder : IDisposable
             tasks = new List<Task>();
             Running = true;
             var a = env.Active;
-            foreach (var tg in targets) tasks.Add(Task.Run(() => PingLoop(tg, ct)));
-            if (a?.Dns.Count > 0) tasks.Add(Task.Run(() => DnsLoop(a.Dns[0], ct)));
+            foreach (var tg in targets) tasks.Add(Task.Run(() => Supervise("ping " + tg.Id, () => PingLoop(tg, ct), ct)));
+            if (a?.Dns.Count > 0) tasks.Add(Task.Run(() => Supervise("dns", () => DnsLoop(a.Dns[0], ct), ct)));
             else notes.Add("no_dns");
-            tasks.Add(Task.Run(() => TrafficLoop(a?.Name, ct)));
-            if (a?.Kind == "wifi") tasks.Add(Task.Run(() => WifiLoop(ct)));
+            tasks.Add(Task.Run(() => Supervise("traffic", () => TrafficLoop(a?.Name, ct), ct)));
+            if (a?.Kind == "wifi") tasks.Add(Task.Run(() => Supervise("wifi", () => WifiLoop(ct), ct)));
             else notes.Add("not_wifi");
             tasks.Add(Task.Run(async () =>
             {

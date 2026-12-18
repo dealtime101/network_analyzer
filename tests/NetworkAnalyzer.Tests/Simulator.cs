@@ -123,12 +123,21 @@ public static class Simulator
             }
             if (t % 5 == 0)
             {
-                bool slow = p.Events.Any(ev => ev.Kind == "bg_traffic" && ev.T0 <= t && t <= ev.T1);
-                Add("dns:sys_hit", t, p.DnsHit * Uniform(0.7, 1.4) * (slow ? 3 : 1));
+                bool In(params string[] kinds) => p.Events.Any(ev => kinds.Contains(ev.Kind) && ev.T0 <= t && t <= ev.T1);
+                bool slow = In("bg_traffic"), down_ = In("gw_loss", "inet_all");
+                // One delay shared by the three DNS series (they all cross the same link): a cached answer is never slower than an uncached one because of the scenario.
+                // During a gateway or Internet outage the lookups are slow and some fail, like the pings (the documented effect of gw_loss / inet_all).
+                double factor = slow ? 3 : down_ ? Choice(1, 3, 6) : 1;
+                void Dns(string name, double baseMs)
+                {
+                    if (down_ && r.NextDouble() < 0.2) Add(name, t, null, false, "timeout");
+                    else Add(name, t, baseMs * Uniform(0.7, 1.4) * factor);
+                }
+                Dns("dns:sys_hit", p.DnsHit);
                 if (t % 15 == 0)
                 {
-                    Add("dns:sys_miss", t, p.DnsMiss * Uniform(0.7, 1.4));
-                    Add("dns:ref_miss", t, p.RefMiss * Uniform(0.7, 1.4));
+                    Dns("dns:sys_miss", p.DnsMiss);
+                    Dns("dns:ref_miss", p.RefMiss);
                 }
             }
             double down = p.BgMbps * Uniform(0.5, 1.5), up = down;

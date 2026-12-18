@@ -380,7 +380,12 @@ public sealed class Recorder : IDisposable
                     if (addr is null || t - resolvedAt > 60)
                     {
                         try { addr = await Probes.ResolveAsync(tg.Host, tg.Family, ct); resolvedAt = t; }
-                        catch (Exception e) when (e is System.Net.Sockets.SocketException or ArgumentException) { addr = null; }
+                        catch (Exception e) when (e is System.Net.Sockets.SocketException or ArgumentException)
+                        {
+                            // a resolver failing at the 60 s renewal says nothing about the host: keep the last address that worked (try again in 10 s);
+                            // only a name that never resolved is an error
+                            if (addr is not null) resolvedAt = t - 50;
+                        }
                     }
                     r = addr is null ? new ProbeResult(false, null, "error") : await Pinger(addr, 1000);
                 }

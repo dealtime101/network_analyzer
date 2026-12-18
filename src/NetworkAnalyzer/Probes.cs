@@ -194,7 +194,9 @@ public static class Probes
                 var (rcode, an, truncated) = r.Value;
                 if (truncated) return new ProbeResult(false, ms, "truncated");   // the resolver answered but the reply is incomplete: not a resolution
                 bool good = (rcode == 0 && an > 0) || (acceptNxdomain && (rcode == 0 || rcode == 3));
-                return new ProbeResult(good, ms, RCodes.TryGetValue(rcode, out var s) ? s : $"rcode{rcode}");
+                // NOERROR without any record is a failure here: it must not be labelled "OK"
+                var info = rcode == 0 && an == 0 && !good ? "NODATA" : RCodes.TryGetValue(rcode, out var s) ? s : $"rcode{rcode}";
+                return new ProbeResult(good, ms, info);
             }
         }
         catch (OperationCanceledException) { return new ProbeResult(false, null, "timeout"); }

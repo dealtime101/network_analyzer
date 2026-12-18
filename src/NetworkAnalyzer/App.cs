@@ -128,10 +128,12 @@ public sealed class App
             var label = Str(body, "label");
             label = string.IsNullOrEmpty(label) ? labelDefault : label;
             if (label.Length > 80) label = label[..80];
-            if (custom != cfg.CustomTarget) Config.Update(c => c.CustomTarget = custom);  // only once everything else is accepted
+            int sid;
+            try { sid = Rec.Start(e2, targets, minutes, label, link, snap); }
+            catch (InvalidOperationException e) { throw new ApiException(e.Message, 409); }  // still closing the previous session: a clean 409, not a server error, and nothing changed
+            if (custom != cfg.CustomTarget) Config.Update(c => c.CustomTarget = custom);  // only once the start is accepted
             Load = null;
-            try { return Rec.Start(e2, targets, minutes, label, link, snap); }
-            catch (InvalidOperationException e) { throw new ApiException(e.Message, 409); }  // still closing the previous session: a clean 409, not a server error
+            return sid;
         }
     }
 

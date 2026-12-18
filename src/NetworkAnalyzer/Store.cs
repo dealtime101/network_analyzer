@@ -173,7 +173,7 @@ public sealed class SessionStore
                 w.NewLine = "\n";
                 foreach (var (name, list) in d.Series)
                     foreach (var s in list)
-                        w.WriteLine(JsonSerializer.Serialize(new object?[] { "s", s.T, name, s.V, s.Ok ? 1 : 0, s.Info }));
+                        w.WriteLine(JsonSerializer.Serialize(new object?[] { "s", s.T, name, s.V is { } v && double.IsFinite(v) ? v : (double?)null, s.Ok ? 1 : 0, s.Info }));  // as SessionWriter.Sample: NaN/Infinity become null
                 foreach (var m in d.Marks) w.WriteLine(JsonSerializer.Serialize(new object?[] { "m", m.T, m.Kind, m.Note }));
                 foreach (var p in d.Phases) w.WriteLine(JsonSerializer.Serialize(new object?[] { "p", p.Name, p.T0, p.T1, JsonSerializer.SerializeToElement(p.Meta, Json.Options) }));
                 foreach (var t in d.Traces) w.WriteLine(JsonSerializer.Serialize(new object?[] { "tr", t.T, t.Target, JsonSerializer.SerializeToElement(t.Data, Json.Options) }));

@@ -214,11 +214,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
         o.Append($"<h2>{E(T("rep.h.actions"))}</h2>");
         o.Append(a.Actions.Count > 0 ? "<ol>" + string.Concat(a.Actions.Select(x => $"<li>{E(x)}</li>")) + "</ol>" : $"<p>{E(T("rep.noactions"))}</p>");
 
+        var timeFmt = Ts(d.Started, "yyyy-MM-dd") != Ts(d.EndOrLast, "yyyy-MM-dd") ? "yyyy-MM-dd HH:mm:ss" : "HH:mm:ss";  // a session over midnight needs the date, in the timeline and on the traceroutes alike
         o.Append($"<h2>{E(T("rep.h.timeline"))}</h2>");
         if (a.Timeline.Count > 0)
         {
             o.Append($"<table><tr><th>{E(T("rep.th.time"))}</th><th>{E(T("rep.th.type"))}</th><th>{E(T("rep.th.zone"))}</th><th>{E(T("rep.th.details"))}</th></tr>");
-            var timeFmt = Ts(d.Started, "yyyy-MM-dd") != Ts(d.EndOrLast, "yyyy-MM-dd") ? "yyyy-MM-dd HH:mm:ss" : "HH:mm:ss";  // a session over midnight needs the date
             foreach (var i in a.Timeline)
             {
                 var det = string.Concat(i.Details.Select(x => $"<div>{E(x)}</div>")) + (i.Note.Length > 0 ? $"<div class='muted'>{E(i.Note)}</div>" : "");
@@ -299,7 +299,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
             o.Append($"<h2>{E(T("rep.h.traces"))}</h2>");
             foreach (var t in d.Traces)
             {
-                o.Append($"<h3>{Ts(t.T)} — {E(T("rep.trace_to", t.Target))}</h3>");
+                o.Append($"<h3>{Ts(t.T, timeFmt)} — {E(T("rep.trace_to", t.Target))}</h3>");
                 if (t.Data.Error != null) { o.Append($"<p>{E(T("trace.error." + t.Data.Error))}</p>"); continue; }
                 o.Append($"<table><tr><th>{E(T("rep.th.hop"))}</th><th>{E(T("rep.th.address"))}</th><th>{E(T("rep.th.times"))}</th><th>{E(T("rep.th.noreply"))}</th></tr>" + string.Concat((t.Data.Hops ?? new()).Select(h =>
                     $"<tr><td>{h.Hop}</td><td>{E(h.Ip ?? "*")}</td><td>{E(string.Join(" / ", h.Rtts.Select(x => x.ToString("0", Inv))))}</td><td>{h.Lost}/{h.Sent}</td></tr>")) + "</table>");

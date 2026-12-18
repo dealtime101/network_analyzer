@@ -102,7 +102,7 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
     <p class="small muted" data-i18n-html="sat.p2"></p>
     <div class="row">
       <div><label for="phase_s" data-i18n="sat.phase_s"></label><select id="phase_s"><option value="10">10 s</option><option value="15" selected>15 s</option><option value="20">20 s</option><option value="30">30 s</option></select></div>
-      <div><label for="cap" data-i18n="sat.cap"></label><select id="cap"><option value="300" data-i18n="sat.cap.300"></option><option value="600" selected data-i18n="sat.cap.600"></option><option value="1000" data-i18n="sat.cap.1000"></option><option value="2000" data-i18n="sat.cap.2000"></option></select></div>
+      <div><label for="cap" data-i18n="sat.cap"></label><select id="cap"><option value="300">300</option><option value="600" selected>600</option><option value="1000">1000</option><option value="2000">2000</option></select></div>
       <div><label for="streams" data-i18n="sat.streams"></label><select id="streams"><option>2</option><option selected>4</option><option>6</option></select></div>
       <div><label for="slink" data-i18n="live.link"></label><select id="slink"><option value="auto" data-i18n="link.auto"></option><option value="wifi" data-i18n="link.wifi"></option><option value="ethernet" data-i18n="link.ethernet"></option></select></div>
       <div style="flex:1"><label for="slabel" data-i18n="sat.label"></label><input id="slabel" style="width:100%" maxlength="80"></div>
@@ -201,7 +201,7 @@ en: {
  'sat.h': 'Saturation and bufferbloat test',
  'sat.p1': 'Deliberately loads the connection to compare latency <b>at idle</b> and <b>under load</b>: idle → download → recovery → upload → recovery. Pings (gateway + Internet) continue during every phase.',
  'sat.p2': 'Method: several HTTPS streams to Cloudflare\'s public speed service (speed.cloudflare.com). Duration and volume are capped per phase and the test can be cancelled at any time. <b>Indicative</b> results: the server, the Wi-Fi or the computer may cap the throughput.',
- 'sat.phase_s': 'Duration of the load phases', 'sat.cap': 'Volume cap (download + upload)', 'sat.cap.300': '≈ 400 MB (lines ≤ 100 Mbps)', 'sat.cap.600': '≈ 800 MB (up to ~300 Mbps)', 'sat.cap.1000': '≈ 1.3 GB (up to ~500 Mbps)', 'sat.cap.2000': '≈ 2.7 GB (gigabit line)',
+ 'sat.phase_s': 'Duration of the load phases', 'sat.cap': 'Volume cap (download + upload)', 'sat.cap.opt': '≈ {0} (lines up to ~{1} Mbps)', 'sat.unit.mb': 'MB', 'sat.unit.gb': 'GB',
  'sat.streams': 'Parallel streams', 'sat.label': 'Label (e.g. "before QoS Ethernet")',
  'sat.est.max': '<b>Maximum consumption: {0} MB</b> (cap: {1} MB download + {2} MB upload), duration ≈ {3} s, {4} streams to {5}.', 'sat.est.typ': '<br>Estimate from your advertised speeds: ≈ {0} MB.',
  'sat.est.notyp': '<br>Enter your advertised speed (Router & QoS tab) for a finer estimate. The real volume depends on your speed (≈ speed × duration).', 'sat.est.warn': '<br>During the test your connection will be saturated: any other Internet use will be slowed.',
@@ -286,7 +286,7 @@ fr: {
  'sat.h': 'Test de saturation et bufferbloat',
  'sat.p1': 'Charge volontairement la connexion pour comparer la latence <b>au repos</b> et <b>sous charge</b> : repos → téléchargement → récupération → envoi → récupération. Les pings (passerelle + Internet) continuent pendant chaque phase.',
  'sat.p2': "Méthode : plusieurs flux HTTPS vers le service de mesure public de Cloudflare (speed.cloudflare.com). Durée et volume sont plafonnés par phase, le test est annulable à tout instant. Résultats <b>indicatifs</b> : le serveur, le Wi-Fi ou l'ordinateur peuvent borner le débit.",
- 'sat.phase_s': 'Durée des phases de charge', 'sat.cap': 'Plafond de volume (téléchargement + envoi)', 'sat.cap.300': '≈ 400 Mo (lignes ≤ 100 Mbps)', 'sat.cap.600': "≈ 800 Mo (jusqu'à ~300 Mbps)", 'sat.cap.1000': "≈ 1,3 Go (jusqu'à ~500 Mbps)", 'sat.cap.2000': '≈ 2,7 Go (ligne gigabit)',
+ 'sat.phase_s': 'Durée des phases de charge', 'sat.cap': 'Plafond de volume (téléchargement + envoi)', 'sat.cap.opt': "≈ {0} (lignes jusqu'à ~{1} Mbps)", 'sat.unit.mb': 'Mo', 'sat.unit.gb': 'Go',
  'sat.streams': 'Flux parallèles', 'sat.label': 'Libellé (ex. « avant QoS Ethernet »)',
  'sat.est.max': '<b>Consommation maximale : {0} Mo</b> (plafond : {1} Mo en téléchargement + {2} Mo en envoi), durée ≈ {3} s, {4} flux vers {5}.', 'sat.est.typ': "<br>Estimation d'après vos débits annoncés : ≈ {0} Mo.",
  'sat.est.notyp': '<br>Renseignez votre débit annoncé (onglet Routeur &amp; QoS) pour une estimation plus fine. Le volume réel dépend de votre débit (≈ débit × durée).', 'sat.est.warn': "<br>Pendant le test, votre connexion sera saturée : tout autre usage d'Internet sera ralenti.",
@@ -397,6 +397,15 @@ function applyI18n() {
   $$('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
   $$('#langs button').forEach(b => { b.classList.toggle('on', b.dataset.lang === LANG); b.setAttribute('aria-pressed', b.dataset.lang === LANG); });
   if (live.datadir) $('#datadir').textContent = live.datadir;
+  capLabels();
+}
+// The advised line speed of each volume cap depends on the phase length: a phase at X Mbps for S seconds moves X*S/8 MB, which must stay under the cap.
+function capLabels() {
+  const s = +$('#phase_s').value;
+  $$('#cap option').forEach(o => {
+    const c = +o.value, tot = c * 4 / 3, mbps = Math.round(c * 8 / s / 10) * 10;  // total = download cap + upload cap (a third of it)
+    o.textContent = t('sat.cap.opt', tot >= 1000 ? fmt(tot / 1000, 1) + ' ' + t('sat.unit.gb') : Math.round(tot) + ' ' + t('sat.unit.mb'), mbps);
+  });
 }
 function setLang(l) {
   LANG = l; try { localStorage.setItem('lang', l); } catch (e) { /* ignore */ }
@@ -565,6 +574,7 @@ async function loadEstimate() {
     (e.typical_total_mb != null ? t('sat.est.typ', Math.round(e.typical_total_mb)) : t('sat.est.notyp')) + t('sat.est.warn');
 }
 ['phase_s', 'streams', 'cap'].forEach(i => $('#' + i).onchange = guard(loadEstimate));
+$('#phase_s').addEventListener('change', capLabels);
 $('#confirm').onchange = () => $('#lt_start').disabled = !$('#confirm').checked;
 $('#lt_start').onclick = guard(async () => {
   await api('/api/loadtest/start', {...lp(), confirm: $('#confirm').checked, link: $('#slink').value, label: $('#slabel').value || undefined});

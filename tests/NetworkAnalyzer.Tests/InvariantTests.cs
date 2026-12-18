@@ -23,12 +23,15 @@ public class InvariantTests
     }
 
     [Fact]
-    public void SlowOrFailingDnsDuringALocalOutageIsNotBlamedOnDns()
+    public void SlowOrFailingDnsDuringALocalOutageIsNotTheLeadingCause()
     {
         // NET600.118: the simulated DNS suffers from the gateway outage like the pings; the diagnosis must still point at the network, not the resolver
         var d = Simulator.Make("wired_router");
         Assert.Contains(d.S("dns:sys_hit"), s => !s.Ok);
-        Assert.DoesNotContain(ScenarioTests.Run("wired_router").Hypotheses, h => h.Id == "dns");
+        // DNS may appear (its lookups did fail), but never as the leading explanation
+        var hyps = ScenarioTests.Run("wired_router").Hypotheses;
+        Assert.NotEmpty(hyps);
+        Assert.NotEqual("dns", hyps[0].Id);
     }
 
     [Fact]

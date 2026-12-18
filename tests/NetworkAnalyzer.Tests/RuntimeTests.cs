@@ -2072,7 +2072,7 @@ public class RecorderTests
     }
 
     [Fact]
-    public async Task GapMarksAreDeduplicated()
+    public void GapMarksAreDeduplicated()
     {
         var store = new SessionStore(Tmp.Dir());
         var rec = new Recorder(store);
@@ -2080,6 +2080,5 @@ public class RecorderTests
         rec.MarkNow("gap", "b", 101.0);
         rec.MarkNow("gap", "c", 110.0);
         Assert.Equal(2, rec.Status().Marks.Count);
-        await Task.CompletedTask;
     }
 }

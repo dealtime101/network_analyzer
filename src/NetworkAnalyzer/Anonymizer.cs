@@ -38,7 +38,7 @@ public sealed partial class Anonymizer
         var a = new Anonymizer();
         foreach (var d in sessions)
         {
-            foreach (var tg in d.Targets) AddHost(tg.Host);                                            // the gateway, then the personal destination
+            foreach (var tg in d.Targets) a.AddHost(tg.Host);                                          // the gateway, then the personal destination
             foreach (var i in d.Meta.Env.Interfaces.Append(d.Meta.Env.Active).Where(i => i != null))
             {
                 foreach (var ip in i!.Ipv4.Concat(i.Ipv6).Concat(i.Dns).Append(i.Gw4).Append(i.Gw6)) a.AddHost(ip);

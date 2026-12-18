@@ -343,8 +343,10 @@ public sealed class App
     public void DelShot(string? name)
     {
         if (name is null || !ShotRx.IsMatch(name)) throw new ApiException(Loc.T("err.invalid_name"));
+        // the file first: a capture that cannot be erased (locked) stays listed, and the user is told, instead of lingering on disk unreferenced and unannounced
+        try { File.Delete(Path.Combine(ShotsDir(), Path.GetFileName(name))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ApiException(Loc.T("err.shot_not_deleted")); }
         Config.Update(c => c.Router?.Screenshots.RemoveAll(n => n == name));
-        try { File.Delete(Path.Combine(ShotsDir(), Path.GetFileName(name))); } catch (IOException) { }
     }
 
     public (byte[] Bytes, string Mime)? ReadShot(string name)

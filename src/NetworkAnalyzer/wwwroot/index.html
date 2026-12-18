@@ -259,7 +259,7 @@ en: {
  'help.l2': 'The measured traffic is that of <b>this</b> computer, not of the whole home; no guilty program is named.', 'help.l3': 'Radio interference is not measured; only the signal, channel, link rates and visible Wi-Fi neighbours are read.',
  'help.l4': 'The game can lag without any network problem (overloaded computer, server): the tool says so when the network is healthy during your report.',
  'help.priv_h': 'Privacy and rights',
- 'help.v1': 'Everything stays on this computer (<code id="datadir">data folder</code>). The only external traffic: pings/DNS to the targets and, only on your request, the saturation test.',
+ 'help.v1': 'Everything stays on this computer (<code id="datadir">data folder</code>). The only external traffic: pings, DNS queries and TCP connections (fallback when a target does not answer pings) to the targets, a traceroute to them each time you mark a lag, and, only on your request, the saturation test.',
  'help.v2': 'No communication content is captured. No router password is requested or stored. The server only listens on 127.0.0.1.',
  'help.v3': 'No administrator rights are needed: pings use the Windows ICMP API (no raw socket), DNS is queried with a plain UDP request, traffic comes from the interface counters. Per-program attribution would need them (ETW/driver capture) — deliberately not used.'
 },
@@ -344,7 +344,7 @@ fr: {
  'help.l2': "Le trafic mesuré est celui de <b>cet</b> ordinateur, pas de toute la maison ; aucun programme coupable n'est désigné.", 'help.l3': "Les interférences radio ne sont pas mesurées ; seuls le signal, le canal, les débits de liaison et les voisins Wi-Fi visibles sont lus.",
  'help.l4': "Le jeu peut lagger sans problème réseau (ordinateur surchargé, serveur) : l'outil le dit quand le réseau est sain pendant votre signalement.",
  'help.priv_h': 'Confidentialité et droits',
- 'help.v1': 'Tout reste sur cet ordinateur (<code id="datadir">dossier de données</code>). Le seul trafic externe : les pings/DNS vers les cibles et, uniquement à votre demande, le test de saturation.',
+ 'help.v1': 'Tout reste sur cet ordinateur (<code id="datadir">dossier de données</code>). Le seul trafic externe : les pings, requêtes DNS et connexions TCP (repli quand une cible ne répond pas aux pings) vers les cibles, un traceroute vers elles à chaque lag marqué et, uniquement à votre demande, le test de saturation.',
  'help.v2': "Aucun contenu de communication n'est capturé. Aucun mot de passe de routeur n'est demandé ni enregistré. Le serveur n'écoute que sur 127.0.0.1.",
  'help.v3': "Aucun droit administrateur n'est nécessaire : les pings utilisent l'API ICMP de Windows (sans socket brut), le DNS est interrogé par une simple requête UDP, le trafic vient des compteurs de l'interface. Il en faudrait pour attribuer le trafic par programme (capture ETW/pilote) — volontairement non utilisé."
 }};

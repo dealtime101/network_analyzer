@@ -70,6 +70,7 @@ public sealed class Recorder : IDisposable
     SessionHeader? header;
     (string Name, double T0, PhaseMeta Meta)? curPhase;
     double lastGap;
+    TaskCompletionSource? stopDone;   // completed when the latest StopAsync has closed its session
     bool stopping;   // StopAsync is closing the previous session: Start must wait
     int epoch;       // incremented by every Start: what a loop emits while closing is only kept if its session is still the current one
     readonly List<Task> traceTasks = new();
@@ -166,9 +167,9 @@ public sealed class Recorder : IDisposable
         lock (gate)
         {
             if (ct.IsCancellationRequested) return;
-            if (kind == "gap")  // several tasks notice the same sleep
+            if (kind == "gap")  // several tasks notice the same sleep; each reports its own last sample, up to ~5 s apart, in any order
             {
-                if (tt - lastGap < 3) return;
+                if (Math.Abs(tt - lastGap) < 6) return;
                 lastGap = tt;
             }
             marks.Add(new Mark { T = tt, Kind = kind, Note = note });
@@ -177,11 +178,13 @@ public sealed class Recorder : IDisposable
         w?.Mark(tt, kind, note);
     }
 
-    public void SetMeta(Action<SessionMeta> change)
+    /// <param name="sessionEpoch">When given, the change only applies if that session is still the running one (a slow scan must not write into the next header).</param>
+    public void SetMeta(Action<SessionMeta> change, int? sessionEpoch = null)
     {
         lock (gate)
         {
             if (header is null) return;
+            if (sessionEpoch.HasValue && (epoch != sessionEpoch.Value || !Running)) return;
             change(header.Meta);
             store.SaveHeader(header);
         }
@@ -232,13 +235,18 @@ public sealed class Recorder : IDisposable
 
     public async Task StopAsync()
     {
-        Task[] pending, traces;
-        CancellationTokenSource? c;
-        SessionHeader? hdr;
-        SessionWriter? wr;
+        Task[] pending = [], traces = [];
+        CancellationTokenSource? c = null;
+        SessionHeader? hdr = null;
+        SessionWriter? wr = null;
+        Task? inFlight = null;
+        TaskCompletionSource? mine = null;
         lock (gate)
         {
-            if (!Running) return;
+            if (!Running) inFlight = stopDone?.Task;   // a stop is already closing the session: the caller waits for it too
+            else
+            {
+            mine = stopDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Running = false;
             stopping = true;     // no Start until this stop has finished: it still has the session's header and writer to close
             hdr = header; wr = writer;   // this session's own, not whatever the fields hold later
@@ -246,7 +254,9 @@ public sealed class Recorder : IDisposable
             pending = tasks.ToArray();
             traces = traceTasks.ToArray();  // Running is false now: TraceAsync adds no more
             traceTasks.Clear();             // the next session must not wait for this one's traces
+            }
         }
+        if (mine is null) { if (inFlight != null) await inFlight; return; }
         try
         {
             EndPhase(curPhase != null ? new PhaseMeta { Interrupted = true } : null);
@@ -262,7 +272,7 @@ public sealed class Recorder : IDisposable
             if (wr != null) await wr.CompleteAsync();
             if (wr?.Dropped > 0) AddNote("samples_dropped");   // the writer is gone by the next Status: keep what happened
         }
-        finally { lock (gate) stopping = false; }   // whatever happened, a new session may start now
+        finally { lock (gate) stopping = false; mine.TrySetResult(); }   // whatever happened, a new session may start now, and a second StopAsync may return
     }
 
     public void Stop() => StopAsync().GetAwaiter().GetResult();
@@ -488,6 +498,7 @@ public sealed class Recorder : IDisposable
     {
         try
         {
+            int ep; lock (gate) ep = epoch;
             string? lastBssid = null;
             bool first = true;       // the details have not been collected yet: only a usable reading clears it
             bool missNoted = false;  // the "unavailable" note is written once, however long the Wi-Fi stays unreadable
@@ -509,9 +520,9 @@ public sealed class Recorder : IDisposable
                     if (w.TxRate.HasValue) Emit("wifi:tx", w.TxRate, true, "", null, ct);
                     if (first)
                     {
-                        SetMeta(m => m.Wifi = w);
+                        SetMeta(m => m.Wifi = w, ep);
                         var n = await NeighborReader(w.Channel, w.Bssid);
-                        if (n != null) SetMeta(m => m.WifiNeighbors = n);
+                        if (n != null) SetMeta(m => m.WifiNeighbors = n, ep);
                         last = Clock.Now();  // the scan takes seconds: it is work, not a system sleep
                     }
                     if (lastBssid != null && !string.IsNullOrEmpty(w.Bssid) && w.Bssid != lastBssid)

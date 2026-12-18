@@ -153,7 +153,8 @@ public sealed class App
     public object Mark(string? note)
     {
         bool auto = false;
-        if (!Rec.Running) { StartSession(new JsonObject(), Loc.T("label.auto_mark")); auto = true; }
+        // check and start are one step: two simultaneous marks must not both try to start (the second would get a 409 and lose its mark)
+        lock (gate) { if (!Rec.Running) { StartSession(new JsonObject(), Loc.T("label.auto_mark")); auto = true; } }
         Rec.MarkNow("lag", (note ?? "").Length > 200 ? note![..200] : note ?? "");
         var hosts = Rec.Targets.Where(t => t.Id is "cloudflare" or "custom").Select(t => t.Host).ToList();
         Rec.TraceAsync(hosts);

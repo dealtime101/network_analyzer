@@ -181,6 +181,14 @@ public static class Api
                 return app.Estimate(b);
             }
             if (path == "/api/sessions") return app.Sessions();
+            if (path == "/api/evidence.html")
+            {
+                // ids=3,5: one or several sessions, at most 10 (one or two pages each would no longer be a short file)
+                var ids = (q.TryGetValue("ids", out var raw) ? raw : "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out var n) ? n : -1).Distinct().ToList();
+                if (ids.Count == 0 || ids.Count > 10 || ids.Any(x => x < 0)) throw new ApiException(Loc.T("err.invalid_ids"));
+                var list = ids.Select(app.AnalysisOf).ToList();
+                return new Raw(Encoding.UTF8.GetBytes(Report.EvidenceHtml(list, AppVersion.Semver)), "text/html; charset=utf-8", new() { ["Content-Disposition"] = "inline; filename=\"evidence.html\"" });
+            }
             if (path == "/api/trends") return app.Trends.Grid(app.Store, q.TryGetValue("link", out var tl) ? tl : null);
             if (path == "/api/router") return app.RouterView();
             var ms = ShotRx.Match(path);

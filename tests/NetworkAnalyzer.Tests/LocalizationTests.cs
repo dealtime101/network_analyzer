@@ -281,6 +281,7 @@ public class LocalizationTests
                     var a = Diagnose.Analyze(d, cfg);
                     Assert.DoesNotContain("‹", ScenarioTests.Text(a));
                     Assert.DoesNotContain("‹", Report.Html(d, a, cfg));
+                    Assert.DoesNotContain("‹", Report.EvidenceHtml(new[] { (d, a) }));
                 }
     }
 

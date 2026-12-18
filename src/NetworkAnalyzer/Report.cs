@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace NetworkAnalyzer;
 
 /// <summary>Exports (CSV, JSON) and self-contained HTML report (no external resource, charts in SVG). Texts follow the current language.</summary>
-public static class Report
+public static partial class Report
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
@@ -329,6 +329,25 @@ public static partial class Loc
 {
     static void RegisterReport()
     {
+        Add("ev.title", "Evidence file for the internet provider", "Dossier de preuves pour le fournisseur d'accès");
+        Add("ev.disclaimer", "These are measurements taken from the customer's own computer, listed with their dates. They are not an official measurement of the provider's network, and the readings below are <b>hypotheses</b>, not confirmed causes.", "Ce sont des mesures prises depuis l'ordinateur du client, listées avec leurs dates. Elles ne constituent pas une mesure officielle du réseau du fournisseur, et les lectures ci-dessous sont des <b>hypothèses</b>, pas des causes confirmées.");
+        Add("ev.tz", "All times are local time, time zone {0} (UTC{1}).", "Toutes les heures sont en heure locale, fuseau {0} (UTC{1}).");
+        Add("ev.session", "Session #{0} — {1} → {2} — connection: {3}", "Session n°{0} — {1} → {2} — connexion : {3}");
+        Add("ev.conn", "{0} ({1}), gateway {2}", "{0} ({1}), passerelle {2}");
+        Add("ev.h.incidents", "Incidents", "Incidents");
+        Add("ev.noincident", "No incident detected in this session.", "Aucun incident détecté dans cette session.");
+        Add("ev.th.when", "Date and time", "Date et heure");
+        Add("ev.th.reading", "Reading (hypothesis)", "Lecture (hypothèse)");
+        Add("ev.h.compare", "Router versus Internet destinations", "Routeur et destinations Internet");
+        Add("ev.th.target", "Destination", "Destination");
+        Add("ev.cmp.router_ok", "The router answered normally (loss {0} %) while the Internet destinations lost {1} % of the pings: this fits a problem beyond the router, which the measurements alone cannot place more precisely.", "Le routeur a répondu normalement (perte {0} %) alors que les destinations Internet ont perdu {1} % des pings : cela correspond à un problème au-delà du routeur, que les mesures seules ne permettent pas de situer plus précisément.");
+        Add("ev.cmp.router_bad", "The router itself lost {0} % of the pings: the local network (Wi-Fi, cable, router) cannot be ruled out as the origin.", "Le routeur lui-même a perdu {0} % des pings : le réseau local (Wi-Fi, câble, routeur) ne peut pas être exclu comme origine.");
+        Add("ev.cmp.clean", "No significant loss: the router lost {0} % and the Internet destinations {1} %.", "Aucune perte significative : le routeur a perdu {0} % et les destinations Internet {1} %.");
+        Add("ev.h.traces", "Route traces taken during the incidents", "Traceroutes pris pendant les incidents");
+        Add("ev.notraces", "No route trace was taken during an incident.", "Aucun traceroute n'a été pris pendant un incident.");
+        Add("ev.h.method", "How it was measured", "Méthode de mesure");
+        Add("ev.method", "Once per second the tool sends a ping (ICMP, or TCP when a destination ignores ping) to the router and to independent public destinations, and measures the traffic of the computer's network card. An incident is a period when several consecutive pings were lost or much slower than usual, or a moment marked by the customer. A route trace is taken when a lag is marked. No administrator right and no data other than these measurements are involved.", "Une fois par seconde, l'outil envoie un ping (ICMP, ou TCP quand une destination ignore le ping) vers le routeur et vers des destinations publiques indépendantes, et mesure le trafic de la carte réseau de l'ordinateur. Un incident est une période où plusieurs pings consécutifs ont été perdus ou bien plus lents que d'habitude, ou un instant marqué par le client. Un traceroute est pris quand un lag est marqué. Aucun droit administrateur et aucune donnée autre que ces mesures ne sont en jeu.");
+        Add("ev.limits", "Limits: one computer only; some routers and servers answer pings last or not at all, so a lost ping is not always a lost game packet; a Wi-Fi link can itself cause loss.", "Limites : un seul ordinateur ; certains routeurs et serveurs répondent aux pings en dernier ou pas du tout, donc un ping perdu n'est pas toujours un paquet de jeu perdu ; une liaison Wi-Fi peut elle-même causer des pertes.");
         Add("rep.title", "Network diagnosis report", "Rapport de diagnostic réseau");
         Add("rep.session", "Session #{0} \"{1}\" — {2} → {3} ({4} min) — link: {5}", "Session n°{0} « {1} » — {2} → {3} ({4} min) — liaison : {5}");
         Add("rep.nolabel", "no label", "sans libellé");

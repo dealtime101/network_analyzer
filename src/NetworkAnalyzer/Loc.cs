@@ -116,7 +116,8 @@ public static partial class Loc
         Add("err.config_unreadable", "The settings file exists but cannot be read, so nothing was saved over it. Fix its permissions or move it away, then try again.", "Le fichier de réglages existe mais ne peut pas être lu : rien n'a été enregistré par-dessus. Corrigez ses droits ou déplacez-le, puis réessayez.");
         Add("err.test_running", "A test is already running.", "Un test est déjà en cours.");
         Add("err.session_too_short", "The running monitoring ends before the test is over ({0} s): restart it with more minutes.", "La surveillance en cours se termine avant la fin du test ({0} s) : relancez-la avec plus de minutes.");
-        Add("err.session_not_found", "Session not found.", "Session introuvable.");
+        Add("err.invalid_ids", "Give between 1 and 10 session numbers.", "Indiquez entre 1 et 10 numéros de session.");
+        Add("err.session_not_found","Session not found.", "Session introuvable.");
         Add("err.not_found", "Not found.", "Introuvable.");
         Add("err.forbidden_host", "Host refused.", "Hôte refusé.");
         Add("err.content_type", "Content-Type: application/json required.", "Content-Type: application/json requis.");

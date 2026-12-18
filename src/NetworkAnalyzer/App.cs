@@ -189,7 +189,29 @@ public sealed class App
             if (!UrlRx.IsMatch(url)) throw new ApiException(Loc.T("err.invalid_server_url"));
             c.BaseUrl = url;
         }
+        var pair = Str(body, "pair_code");
+        if (!string.IsNullOrEmpty(pair))
+        {
+            if (!Regex.IsMatch(pair, @"\A\d{6}\z")) throw new ApiException(Loc.T("err.invalid_pair_code"));
+            c.PairCode = pair;
+        }
         return c;
+    }
+
+    // ------------------------------------------------------------------ test server for a second PC (NET600.8)
+    public LanServer Lan { get; } = new();
+
+    public async Task<object> StartLan(JsonObject body)
+    {
+        if (!(body["confirm"] is JsonValue cv && cv.TryGetValue<bool>(out var ok) && ok)) throw new ApiException(Loc.T("err.lan_confirm"), 412);
+        int Get(string k, int lo, int hi, int def)
+        {
+            var v = Num(body[k]);
+            if (v is null) return def;
+            if (v != Math.Floor(v.Value) || v < lo || v > hi) throw new ApiException(Loc.T("err.invalid_lan"));
+            return (int)v.Value;
+        }
+        return await Lan.StartAsync(Get("port", 1024, 65535, LanServer.DefaultPort), Get("minutes", 1, LanServer.MaxMinutes, LanServer.DefaultMinutes), Get("cap_mb", 50, LanServer.MaxCapMb, LanServer.DefaultCapMb));
     }
 
     public LoadEstimate Estimate(JsonObject body)

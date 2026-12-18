@@ -66,4 +66,6 @@ Each delivery bumps `<Version>` in `src/NetworkAnalyzer/NetworkAnalyzer.csproj` 
 
 ## Known limits
 
+**Local-network saturation test between two PCs.** On the second PC, **Saturation test › Test server for another PC** starts a temporary server (off by default; explicit confirmation, 5–60 minutes, a volume ceiling, its own port 8766 apart from the interface, a random 6-digit pairing code required on every request; it stops alone when the time or the volume is used up). On this PC, open **Test towards another PC**, type the address and the code it shows, and run the test as usual: if the latency under load rises here too, the cause is your Wi-Fi or cabling, not the Internet line. Windows may ask to let the application through its firewall: allow private networks only. The link is plain HTTP, the code is access control, not encryption.
+
 Traffic = this PC only. Radio interference is not measured. The saturation test is indicative (server, Wi-Fi, PC may cap the throughput). Routers sometimes handle ICMP at low priority.

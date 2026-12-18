@@ -107,12 +107,27 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
       <div><label for="slink" data-i18n="live.link"></label><select id="slink"><option value="auto" data-i18n="link.auto"></option><option value="wifi" data-i18n="link.wifi"></option><option value="ethernet" data-i18n="link.ethernet"></option></select></div>
       <div style="flex:1"><label for="slabel" data-i18n="sat.label"></label><input id="slabel" style="width:100%" maxlength="80"></div>
     </div>
+    <details><summary data-i18n="sat.other_pc"></summary>
+      <p class="small muted" data-i18n="sat.other_pc_p"></p>
+      <div class="row"><div style="flex:1"><label for="lt_url" data-i18n="sat.url"></label><input id="lt_url" style="width:100%" placeholder="http://192.168.1.20:8766" autocomplete="off" maxlength="80"></div>
+        <div><label for="lt_code" data-i18n="sat.code"></label><input id="lt_code" inputmode="numeric" maxlength="6" size="8" autocomplete="off"></div></div></details>
     <div class="warn" id="est">…</div>
     <p class="small" id="before"></p>
     <label style="display:flex;gap:8px;align-items:center;color:var(--fg)"><input type="checkbox" id="confirm"> <span data-i18n="sat.confirm"></span></label>
     <div class="row" style="margin-top:8px"><button class="btn danger" id="lt_start" disabled data-i18n="sat.start"></button><button class="btn" id="lt_cancel" disabled data-i18n="sat.cancel"></button><span id="lt_state" class="muted"></span></div>
     <ul id="lt_res" class="small"></ul>
     <div class="row"><button class="btn" id="lt_diag" style="display:none" data-i18n="lt.see"></button></div>
+  </div>
+  <div class="card"><h2 data-i18n="lan.h"></h2>
+    <p class="small muted" data-i18n="lan.p"></p>
+    <div id="lan_idle"><div class="row">
+      <div><label for="lan_min" data-i18n="lan.min"></label><select id="lan_min"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>60</option></select></div>
+      <div><label for="lan_cap" data-i18n="lan.cap"></label><select id="lan_cap"><option>500</option><option selected>1000</option><option>2000</option><option>5000</option></select></div>
+      <div><label for="lan_port" data-i18n="lan.port"></label><input id="lan_port" type="number" min="1024" max="65535" value="8766" style="width:90px"></div></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--fg)"><input type="checkbox" id="lan_confirm"> <span data-i18n="lan.confirm"></span></label>
+      <div class="row" style="margin-top:8px"><button class="btn danger" id="lan_start" disabled data-i18n="lan.start"></button></div></div>
+    <div id="lan_on" style="display:none"><p id="lan_info"></p><p class="small muted" data-i18n="lan.firewall"></p>
+      <div class="row"><button class="btn" id="lan_stop" data-i18n="lan.stop"></button></div></div>
   </div>
   <div class="card"><h2 data-i18n="cmp.h"></h2>
     <ol class="small"><li data-i18n="cmp.1"></li><li data-i18n="cmp.2"></li><li data-i18n="cmp.3"></li></ol>
@@ -259,6 +274,9 @@ en: {
  'r.nothing': 'Nothing to report for now (enter your configuration above).', 'r.proposals': 'Proposed changes (none is applied automatically)', 'r.why': 'Why:', 'r.rollback': 'Rollback:', 'r.protocol_h': 'Before/after protocol (evaluating a QoS setting)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'warning', 'sev.problem': 'problem',
  'hist.h': 'Session history (local)',
+ 'sat.other_pc': 'Test towards another PC of the home network (instead of Cloudflare)', 'sat.other_pc_p': 'Leave empty to use the Internet. To test only your Wi-Fi or cabling, start the test server on the other PC (card below on that PC), then type the address and the 6-digit code it shows. If the latency under load rises here too, the cause is local, not your Internet line.', 'sat.url': 'Address of the other PC', 'sat.code': 'Pairing code',
+ 'lan.h': 'Test server for another PC', 'lan.p': 'Turns this PC into the target of a saturation test started from another PC. Off by default: it opens a port to your local network only for the chosen time or volume, and answers only to the pairing code.', 'lan.min': 'Duration (min)', 'lan.cap': 'Volume ceiling (MB)', 'lan.port': 'Port', 'lan.confirm': 'I confirm: this PC accepts connections from my local network until the time or the volume is used up.', 'lan.start': 'Start the test server', 'lan.stop': 'Stop the test server',
+ 'lan.running': 'Running. Pairing code: {0}. Used {1} of {2} MB, about {3} min left. Type one of these addresses on the other PC:', 'lan.firewall': 'Windows may ask to let this application through the firewall: allow it on private networks only. The server is plain HTTP, the code only keeps other devices of the network from using it.',
  'ex.h': 'Guided experiment', 'ex.intro': 'Compare two variants (Wi-Fi and Ethernet, router QoS off and on...) with the same test repeated, alternating A, B, A, B. The tool files each test under its variant and repetition, then shows the median gap and how much the repetitions vary.', 'ex.new': 'New experiment', 'ex.name': 'Name', 'ex.a': 'Variant A', 'ex.b': 'Variant B', 'ex.alink': 'Connection required for A', 'ex.blink': 'Connection required for B', 'ex.reps': 'Repetitions per variant',
  'ex.create': 'Create', 'ex.pick': 'Experiment', 'ex.delete': 'Delete', 'ex.none': 'No experiment yet.', 'ex.progress': 'Tests started: {0} of {1}. Valid results: A {2}, B {3}.',
  'ex.next': 'Next step: variant {0} "{1}", repetition {2}.', 'ex.do_link': 'Before you start: use the {0} connection and disable the other one.', 'ex.do_any': 'Before you start: put the setup in the "{0}" state and stop other downloads.',
@@ -354,6 +372,9 @@ fr: {
  'r.nothing': "Rien à signaler pour l'instant (saisissez votre configuration ci-dessus).", 'r.proposals': "Changements proposés (aucun n'est appliqué automatiquement)", 'r.why': 'Pourquoi :', 'r.rollback': 'Retour arrière :', 'r.protocol_h': 'Protocole avant/après (évaluer un réglage QoS)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'attention', 'sev.problem': 'problème',
  'hist.h': 'Historique des sessions (local)',
+ 'sat.other_pc': 'Test vers un autre PC du réseau local (au lieu de Cloudflare)', 'sat.other_pc_p': "Laissez vide pour utiliser Internet. Pour tester seulement votre Wi-Fi ou votre câblage, démarrez le serveur de test sur l'autre PC (carte ci-dessous, sur ce PC), puis saisissez l'adresse et le code à 6 chiffres qu'il affiche. Si la latence sous charge monte aussi ici, la cause est locale, pas votre ligne Internet.", 'sat.url': "Adresse de l'autre PC", 'sat.code': "Code d'appairage",
+ 'lan.h': 'Serveur de test pour un autre PC', 'lan.p': "Fait de ce PC la cible d'un test de saturation lancé depuis un autre PC. Éteint par défaut : il n'ouvre un port sur votre réseau local que pendant la durée ou le volume choisis, et ne répond qu'avec le code d'appairage.", 'lan.min': 'Durée (min)', 'lan.cap': 'Plafond de volume (Mo)', 'lan.port': 'Port', 'lan.confirm': "Je confirme : ce PC accepte les connexions de mon réseau local jusqu'à la fin de la durée ou du volume.", 'lan.start': 'Démarrer le serveur de test', 'lan.stop': 'Arrêter le serveur de test',
+ 'lan.running': "En marche. Code d'appairage : {0}. {1} Mo utilisés sur {2}, environ {3} min restantes. Saisissez une de ces adresses sur l'autre PC :", 'lan.firewall': "Windows peut demander d'autoriser cette application dans le pare-feu : autorisez-la sur les réseaux privés seulement. Le serveur est en HTTP simple, le code empêche seulement les autres appareils du réseau de s'en servir.",
  'ex.h': 'Expérience guidée', 'ex.intro': "Comparez deux variantes (Wi-Fi et Ethernet, QoS du routeur désactivée puis activée...) avec le même test répété, en alternant A, B, A, B. L'outil classe chaque test sous sa variante et sa répétition, puis montre l'écart médian et la variation entre répétitions.", 'ex.new': 'Nouvelle expérience', 'ex.name': 'Nom', 'ex.a': 'Variante A', 'ex.b': 'Variante B', 'ex.alink': 'Connexion exigée pour A', 'ex.blink': 'Connexion exigée pour B', 'ex.reps': 'Répétitions par variante',
  'ex.create': 'Créer', 'ex.pick': 'Expérience', 'ex.delete': 'Supprimer', 'ex.none': "Aucune expérience pour l'instant.", 'ex.progress': 'Tests lancés : {0} sur {1}. Résultats valides : A {2}, B {3}.',
  'ex.next': 'Étape suivante : variante {0} « {1} », répétition {2}.', 'ex.do_link': 'Avant de commencer : utilisez la connexion {0} et désactivez l\'autre.', 'ex.do_any': 'Avant de commencer : placez le montage dans l\'état « {0} » et arrêtez les autres téléchargements.',
@@ -612,14 +633,33 @@ setInterval(() => { if (document.hidden && ++hiddenTicks % 5) return; poll(); },
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lastLive) renderLive(lastLive); });
 
 // ---------------------------------------------------------------- saturation test
-const lp = () => ({phase_s: +$('#phase_s').value, streams: +$('#streams').value, cap_down_mb: +$('#cap').value, cap_up_mb: Math.round(+$('#cap').value / 3)});
+const lp = () => {
+  const o = {phase_s: +$('#phase_s').value, streams: +$('#streams').value, cap_down_mb: +$('#cap').value, cap_up_mb: Math.round(+$('#cap').value / 3)};
+  const url = $('#lt_url').value.trim().replace(/\/+$/, ''), code = $('#lt_code').value.trim();   // another PC of the home network instead of Cloudflare
+  if (url) { o.base_url = url; if (code) o.pair_code = code; }
+  return o;
+};
 async function loadEstimate() {
-  const q = new URLSearchParams(lp()); const e = await api('/api/loadtest/estimate?' + q);
+  const p = lp(); delete p.pair_code;   // the code goes in a POST body, never in an address
+  const q = new URLSearchParams(p); const e = await api('/api/loadtest/estimate?' + q);
   $('#before').textContent = t('sat.before', t('sat.minutes', Math.round(e.duration_s / 60 * 10) / 10));
   $('#est').innerHTML = t('sat.est.max', e.max_total_mb, e.max_down_mb, e.max_up_mb, e.duration_s, e.streams, esc(e.server)) +
     (e.typical_total_mb != null ? t('sat.est.typ', Math.round(e.typical_total_mb)) : t('sat.est.notyp')) + t('sat.est.warn');
 }
-['phase_s', 'streams', 'cap'].forEach(i => $('#' + i).onchange = guard(loadEstimate));
+['phase_s', 'streams', 'cap', 'lt_url'].forEach(i => $('#' + i).onchange = guard(loadEstimate));
+// ---- test server for another PC: off until started here, with a volume ceiling and a duration
+async function lanRender() {
+  const s = await api('/api/lan');
+  $('#lan_idle').style.display = s.running ? 'none' : ''; $('#lan_on').style.display = s.running ? '' : 'none';
+  if (s.running) $('#lan_info').innerHTML = esc(t('lan.running', s.code, s.used_mb, s.cap_mb, Math.ceil(s.remaining_s / 60))) + '<br>' + s.addresses.map(a => `<code>${esc(a)}</code>`).join(' ');
+}
+$('#lan_confirm').onchange = () => $('#lan_start').disabled = !$('#lan_confirm').checked;
+$('#lan_start').onclick = guard(async () => {
+  await api('/api/lan/start', {minutes: +$('#lan_min').value, cap_mb: +$('#lan_cap').value, port: +$('#lan_port').value, confirm: $('#lan_confirm').checked});
+  $('#lan_confirm').checked = false; $('#lan_start').disabled = true; await lanRender();
+});
+$('#lan_stop').onclick = guard(async () => { await api('/api/lan/stop', {}); await lanRender(); });
+setInterval(() => { if (currentTab === 'sat') lanRender().catch(() => {}); }, 5000);
 $('#phase_s').addEventListener('change', capLabels);
 $('#confirm').onchange = () => $('#lt_start').disabled = !$('#confirm').checked;
 $('#lt_start').onclick = guard(async () => {

@@ -191,6 +191,7 @@ public static class Api
                 if (q.GetValueOrDefault("anon") == "1") ev = Report.AnonBanner(Anonymizer.For(list.Select(x => x.Data), app.Config.Load()).Apply(ev));
                 return new Raw(Encoding.UTF8.GetBytes(ev), "text/html; charset=utf-8", new() { ["Content-Disposition"] = "inline; filename=\"evidence.html\"" });
             }
+            if (path == "/api/lan") return app.Lan.Status();
             if (path == "/api/experiments") return app.Experiments.List();
             if (path == "/api/experiment") return app.ExperimentState(int.TryParse(q.GetValueOrDefault("id"), out var xid) ? xid : -1);
             if (path == "/api/trends") return app.Trends.Grid(app.Store, q.TryGetValue("link", out var tl) ? tl : null);
@@ -244,6 +245,8 @@ public static class Api
             case "/api/session/start":
                 await app.Continuous.YieldToManualAsync();   // a continuous segment would hold the recorder: it stops, the user's own session takes over
                 return new { sid = app.StartSession(body) };
+            case "/api/lan/start": return await app.StartLan(body);
+            case "/api/lan/stop": await app.Lan.StopAsync(); return app.Lan.Status();
             case "/api/experiment/create": return app.CreateExperiment(body);
             case "/api/experiment/start": return app.StartExperimentStep(body);
             case "/api/experiment/delete": app.Experiments.Delete((int)(App.Num(body["id"]) ?? -1)); return new { ok = true };

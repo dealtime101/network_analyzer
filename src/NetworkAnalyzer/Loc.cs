@@ -116,7 +116,12 @@ public static partial class Loc
         Add("err.config_unreadable", "The settings file exists but cannot be read, so nothing was saved over it. Fix its permissions or move it away, then try again.", "Le fichier de réglages existe mais ne peut pas être lu : rien n'a été enregistré par-dessus. Corrigez ses droits ou déplacez-le, puis réessayez.");
         Add("err.test_running", "A test is already running.", "Un test est déjà en cours.");
         Add("err.session_too_short", "The running monitoring ends before the test is over ({0} s): restart it with more minutes.", "La surveillance en cours se termine avant la fin du test ({0} s) : relancez-la avec plus de minutes.");
-        Add("err.invalid_experiment", "Give a name (60 characters at most), two different variant names (30 at most) and 2 to 5 repetitions.", "Indiquez un nom (60 caractères au plus), deux noms de variante différents (30 au plus) et 2 à 5 répétitions.");
+        Add("err.invalid_pair_code", "The pairing code is 6 digits.", "Le code d'appairage comporte 6 chiffres.");
+        Add("err.invalid_lan", "Port 1024-65535, duration 1-60 minutes, volume 50-5000 MB.", "Port 1024-65535, durée 1-60 minutes, volume 50-5000 Mo.");
+        Add("err.lan_running", "The test server is already running.", "Le serveur de test est déjà démarré.");
+        Add("err.lan_port", "Port {0} is already in use: choose another.", "Le port {0} est déjà utilisé : choisissez-en un autre.");
+        Add("err.lan_confirm", "Confirmation required: this opens a port to the local network for a few minutes.", "Confirmation requise : cela ouvre un port sur le réseau local pendant quelques minutes.");
+        Add("err.invalid_experiment","Give a name (60 characters at most), two different variant names (30 at most) and 2 to 5 repetitions.", "Indiquez un nom (60 caractères au plus), deux noms de variante différents (30 au plus) et 2 à 5 répétitions.");
         Add("err.too_many_experiments", "At most {0} experiments are kept: delete one first.", "{0} expériences au plus sont conservées : supprimez-en une d'abord.");
         Add("err.experiment_not_found", "Experiment not found.", "Expérience introuvable.");
         Add("err.experiment_complete", "Every step of this experiment has been started.", "Toutes les étapes de cette expérience ont été lancées.");

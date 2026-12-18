@@ -15,6 +15,8 @@ public sealed class LoadPhase
 public sealed class LoadConfig
 {
     public string BaseUrl { get; set; } = "https://speed.cloudflare.com";
+    /// <summary>Pairing code of a <see cref="LanServer"/> on another PC (sent as X-Pair-Code); empty for a public server.</summary>
+    public string PairCode { get; set; } = "";
     public int Streams { get; set; } = 4;
     public List<LoadPhase> Phases { get; set; } = DefaultPhases(15);
     /// <summary>Maximum volume per download phase.</summary>
@@ -98,6 +100,7 @@ public sealed class LoadTest : IDisposable
         this.cfg = cfg ?? new LoadConfig();
         http = new HttpClient(handler ?? new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(1), AutomaticDecompression = DecompressionMethods.None }) { Timeout = Timeout.InfiniteTimeSpan };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NetworkAnalyzer", "1.0"));
+        if (this.cfg.PairCode.Length > 0) http.DefaultRequestHeaders.Add("X-Pair-Code", this.cfg.PairCode);
     }
 
     public static LoadEstimate Estimate(LoadConfig c, double? planDown = null, double? planUp = null)

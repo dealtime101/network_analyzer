@@ -77,7 +77,7 @@ static class Program
         [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
         [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
         bool registered;
-        public Action? OnHotkey { get; set; }
+        public Action? OnHotkey;   // a field: a public property on a Form would have to say how the designer serialises it (WFO1000)
 
         /// <summary>False when the text is not a valid shortcut or another program already holds it.</summary>
         public bool RegisterHotkey(string text)

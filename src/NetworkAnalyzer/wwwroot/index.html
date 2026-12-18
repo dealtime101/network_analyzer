@@ -506,7 +506,7 @@ $('#lag').onclick = guard(async () => {
   toast(t('lag.toast', new Date().toLocaleTimeString(loc())) + (r.auto_started ? t('lag.toast_auto') : '') + t('lag.toast_trace'));
   poll();
 });
-$('#seediag').onclick = () => showTab('diag');
+$('#seediag').onclick = () => { wantDiag = 'latest'; showTab('diag'); };
 $('#envr').onclick = guard(() => loadEnv(true));
 
 async function loadEnv(refresh) {
@@ -571,7 +571,7 @@ $('#lt_start').onclick = guard(async () => {
   $('#confirm').checked = false; $('#lt_start').disabled = true; live = {series: {}, last: 0, targets: [], status: {}, stats: {}, lt: null}; toast(t('lt.toast_started')); poll();
 });
 $('#lt_cancel').onclick = guard(async () => { await api('/api/loadtest/cancel', {}); toast(t('lt.toast_cancel')); });
-$('#lt_diag').onclick = () => showTab('diag');
+$('#lt_diag').onclick = () => { wantDiag = 'latest'; showTab('diag'); };
 function renderLoad(l) {
   if (!l) return;
   const run = l.state === 'running';
@@ -585,18 +585,26 @@ function renderLoad(l) {
 let wantDiag = null, diagSeq = 0;  // wantDiag: a session another tab asked to open; diagSeq: only the latest diagnosis request may draw
 async function loadDiagList() {
   const want = wantDiag; wantDiag = null;
-  const list = await api('/api/sessions'), sel = $('#dsess'), cur = want != null ? String(want) : sel.value;
+  const list = await api('/api/sessions'), sel = $('#dsess');
+  // 'latest' = the session that has just ended (the "see the result" buttons): the highest id, not whatever the selector held before
+  const cur = want === 'latest' ? String(Math.max(0, ...list.map(s => s.id))) : want != null ? String(want) : sel.value;
   sel.innerHTML = list.map(s => `<option value="${s.id}">#${s.id} — ${dt(s.started)} — ${esc(s.label || t('diag.nolabel'))} (${esc(s.link || '?')})${s.running ? ' — ' + t('hist.running') : ''}</option>`).join('');
   if (cur && list.some(s => String(s.id) === cur)) sel.value = cur;
   if (list.length) await showDiag(sel.value); else $('#dbody').innerHTML = `<p class="muted">${t('diag.none')}</p>`;
 }
-$('#dsess').onchange = guard(() => showDiag($('#dsess').value));
+let shownDiag = null;  // the session the diagnosis on screen is about
+$('#dsess').onchange = guard(async () => {
+  const id = $('#dsess').value;
+  try { await showDiag(id); }
+  catch (e) { if (shownDiag != null) $('#dsess').value = shownDiag; throw e; }  // the selector must keep naming what is displayed
+});
 const ul = a => a && a.length ? '<ul>' + a.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
 const lvl = x => t('lvl.' + x);
 async function showDiag(id) {
   const my = ++diagSeq;
   const [r, sd] = await Promise.all([api('/api/session/' + id), api(`/api/session/${id}/series`)]), a = r.analysis, s = r.session;
   if (my !== diagSeq) return;  // a newer request was made while this one was loading: its answer wins, not this one
+  shownDiag = String(id);
   $('#x_html').href = withLang(`/api/session/${id}/report.html`); $('#x_csv').href = withLang(`/api/session/${id}/export.csv`); $('#x_json').href = withLang(`/api/session/${id}/export.json`);
   let h = `<div class="card"><h2>${esc(t('diag.sum_h', s.id, s.label || t('diag.nolabel'), dt(s.started), s.ended == null ? t('hist.running') : hm(s.ended), s.link))}</h2>${a.summary.map(x => `<p>${esc(x)}</p>`).join('')}</div>`;
   h += `<div class="card"><h2>${t('diag.hyp_h')}</h2><p class="small muted">${t('diag.hyp_note')}</p>`;
@@ -684,7 +692,13 @@ async function loadHist() {
       <td>${s.id}</td><td>${dt(s.started)}</td><td><button type="button" class="linklike" data-ren="${s.id}" title="${esc(t('hist.rename'))}" aria-label="${esc(t('hist.rename_aria', s.id, s.label || '—'))}">${esc(s.label || '—')}</button></td><td>${esc(s.link || '')}</td><td class="n">${s.ended ? fmt((s.ended - s.started) / 60) + ' min' : t('hist.running')}</td><td class="n">${m.incidents ?? '—'}</td>
       <td class="n">${fmt(m.gw_p95, 1)}</td><td class="n">${fmt(m.inet_p95, 1)}</td><td class="n">${fmt(m.inet_loss, 1)}</td><td class="n">${m.bloat_up != null ? '+' + fmt(m.bloat_up) : '—'}</td><td class="n">${m.bloat_down != null ? '+' + fmt(m.bloat_down) : '—'}</td><td class="n">${fmt(m.down_mbps)} / ${fmt(m.up_mbps)}</td>
       <td><button class="btn" data-open="${s.id}" style="padding:0 8px" aria-label="${esc(t('hist.open_aria', s.id))}">${t('hist.open')}</button> <button class="btn" data-rm="${s.id}" style="padding:0 8px" aria-label="${esc(t('hist.delete_aria', s.id))}">${t('hist.delete')}</button></td></tr>`; }).join('');
-  $$('#htab [data-g]').forEach(c => c.onchange = () => { const set = hsel[c.dataset.g], id = +c.value; c.checked ? set.add(id) : set.delete(id); });
+  // a session sits in group A or group B, never both: ticking one box clears the other
+  $$('#htab [data-g]').forEach(c => c.onchange = () => {
+    const g = c.dataset.g, o = g === 'a' ? 'b' : 'a', id = +c.value;
+    if (!c.checked) { hsel[g].delete(id); return; }
+    hsel[g].add(id); hsel[o].delete(id);
+    const other = $(`#htab [data-g="${o}"][value="${id}"]`); if (other) other.checked = false;
+  });
   $$('#htab [data-open]').forEach(b => b.onclick = () => { wantDiag = b.dataset.open; showTab('diag'); });
   $$('#htab [data-rm]').forEach(b => b.onclick = guard(async () => { if (confirm(t('hist.confirm_delete', b.dataset.rm))) { await api(`/api/session/${b.dataset.rm}/delete`, {}); loadHist(); } }));
   $$('#htab [data-ren]').forEach(b => b.onclick = guard(async () => { const l = prompt(t('hist.rename_prompt'), b.textContent === '—' ? '' : b.textContent); if (l !== null) { await api(`/api/session/${b.dataset.ren}/label`, {label: l}); loadHist(); } }));

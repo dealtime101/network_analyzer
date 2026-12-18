@@ -273,7 +273,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
             o.Append("</table><p class='muted'>" + E(T("rep.sat_method", lt?.Streams.ToString() ?? "?", lt?.Server ?? "?", lt?.CapDownMb.ToString() ?? "?", lt?.CapUpMb.ToString() ?? "?")) + " " + E(T("loadtest.link_note")) + " " + E(T("rep.grades")) + "</p>");
         }
 
-        var rcfg = cfg.Router ?? d.Meta.CfgSnapshot?.Router;
+        var rcfg = d.Meta.CfgSnapshot?.Router ?? cfg.Router;  // the session's own settings first: a later QoS or firmware change must not be credited to old measurements
         var shotList = shots.ToList();
         if (rcfg != null || shotList.Count > 0)
         {

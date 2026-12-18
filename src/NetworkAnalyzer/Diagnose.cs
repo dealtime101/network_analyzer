@@ -243,7 +243,7 @@ public sealed class TargetCtx
     public List<Sample> Raw { get; init; } = new();
     public List<Sample> Calm { get; init; } = new();
     public RttStats? Stats { get; init; }
-    public string State { get; init; } = "ok";
+    public string State { get; set; } = "ok";
     public double? Base { get; init; }
 }
 

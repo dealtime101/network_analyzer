@@ -105,7 +105,8 @@ public sealed class SessionStore
 
     public void Delete(int id)
     {
-        foreach (var p in new[] { MetaPath(id), LinesPath(id) }) if (File.Exists(p)) File.Delete(p);
+        // measurements first, header last: if the journal is locked the delete throws with the session still listed, and can be retried
+        foreach (var p in new[] { LinesPath(id), MetaPath(id) }) if (File.Exists(p)) File.Delete(p);
     }
 
     public SessionData? Load(int id)

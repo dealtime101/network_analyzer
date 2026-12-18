@@ -128,9 +128,14 @@ public sealed class ConfigStore
                     // once per distinct content: reading the same bad file again must not pile up copies
                     bool kept = Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".corrupt-*").Any(f => File.ReadAllText(f) == text);
                     if (!kept) File.WriteAllText(backup, text, new UTF8Encoding(false));
+                    Console.Error.WriteLine($"[config] {path} is not valid JSON ({e.Message}); a copy was kept as {backup}, defaults are used");
                 }
-                catch (IOException) { }
-                Console.Error.WriteLine($"[config] {path} is not valid JSON ({e.Message}); a copy was kept as {backup}, defaults are used");
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // no copy exists: saving now would destroy the only version of hand-typed settings, so Update refuses until the file is fixed
+                    LoadProblem = "unreadable";
+                    Console.Error.WriteLine($"[config] {path} is not valid JSON ({e.Message}) and no copy could be made ({ex.Message}); defaults are used and nothing will be saved over it");
+                }
                 return new AppConfig();
             }
         }

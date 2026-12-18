@@ -52,14 +52,17 @@ public static class RouterQos
     {
         if (value is null) return null;
         // "Kbit/s", "Mb/s", " mbps " … all mean the same thing
-        var u = (unit ?? "Mbps").Trim().ToLowerInvariant().Replace(" ", "").Replace("bit/s", "bps").Replace("b/s", "bps");
-        return u switch
+        var raw = (unit ?? "Mbps").Trim().Replace(" ", "");
+        bool bytes = raw.EndsWith("B/s", StringComparison.Ordinal) || raw.EndsWith("Bps", StringComparison.Ordinal);  // a capital B is bytes: "MB/s" is 8 × "Mb/s"
+        var u = raw.ToLowerInvariant().Replace("bit/s", "bps").Replace("b/s", "bps");
+        double? mbps = u switch
         {
             "kbps" => value * 0.001,
             "mbps" => value,
             "gbps" => value * 1000.0,
             _ => null,
         };
+        return bytes ? mbps * 8 : mbps;
     }
 
     public static (double? Down, double? Up) Limits(RouterConfig r) => (ToMbps(r.LimitDown, r.Unit), ToMbps(r.LimitUp, r.Unit));

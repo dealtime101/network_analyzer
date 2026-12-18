@@ -195,8 +195,9 @@ public sealed class LoadTest : IDisposable
 
     async Task<PhaseMeta> Idle(int dur)
     {
+        var sw = Stopwatch.StartNew();
         try { await Task.Delay(TimeSpan.FromSeconds(dur), cancel.Token); } catch (OperationCanceledException) { }
-        return new PhaseMeta { DurationS = dur };
+        return new PhaseMeta { DurationS = Math.Round(Math.Min(dur, sw.Elapsed.TotalSeconds), 1) };  // what really elapsed when cancelled, as Saturate records
     }
 
     async Task<PhaseMeta> Saturate(string direction, int dur)

@@ -216,7 +216,7 @@ public static partial class SysInfo
         return b;
     }
 
-    public sealed record Ap(string? Bssid, int? Signal, int? Channel);
+    public sealed record Ap(string? Bssid, int? Signal, int? Channel, string? Band = null);
 
     /// <summary>`netsh wlan show networks mode=bssid` → access points (neighbours' SSIDs are deliberately ignored).</summary>
     public static List<Ap> ParseNetshNetworks(string text)
@@ -224,8 +224,9 @@ public static partial class SysInfo
         var aps = new List<Ap>();
         string? bssid = null;
         int? sig = null, ch = null;
+        string? band = null;
         bool open = false;
-        void Flush() { if (open) aps.Add(new Ap(bssid, sig, ch)); bssid = null; sig = ch = null; }
+        void Flush() { if (open) aps.Add(new Ap(bssid, sig, ch, band)); bssid = null; sig = ch = null; band = null; }
         foreach (var line in text.Split('\n'))
         {
             int i = line.IndexOf(':');
@@ -235,6 +236,7 @@ public static partial class SysInfo
             if (k.StartsWith("bssid")) { Flush(); open = true; bssid = v.Trim(); }
             else if (open && k == "signal") sig = Num(v) is { } s ? (int)s : null;
             else if (open && k is "canal" or "channel") ch = Num(v) is { } c ? (int)c : null;
+            else if (open && (k.StartsWith("bande") || k == "band")) band = v.Trim();
         }
         Flush();
         return aps;
@@ -245,12 +247,15 @@ public static partial class SysInfo
     public static WifiNeighbors NeighborsSummary(IReadOnlyList<Ap> allAps, int? myChannel, string? myBssid = null)
     {
         var aps = string.IsNullOrEmpty(myBssid) ? allAps : allAps.Where(a => !string.Equals(a.Bssid, myBssid, StringComparison.OrdinalIgnoreCase)).ToList();
-        var same = aps.Where(a => a.Channel != null && a.Channel == myChannel).ToList();
+        // channel 1 at 2.4 GHz and channel 1 at 6 GHz do not interfere: when the band of our own access point is known (it is in the scan), compare it too
+        var myBand = string.IsNullOrEmpty(myBssid) ? null : allAps.FirstOrDefault(a => string.Equals(a.Bssid, myBssid, StringComparison.OrdinalIgnoreCase))?.Band;
+        bool SameBand(Ap a) => myBand == null || a.Band == null || string.Equals(a.Band, myBand, StringComparison.OrdinalIgnoreCase);
+        var same = aps.Where(a => a.Channel != null && a.Channel == myChannel && SameBand(a)).ToList();
         return new WifiNeighbors
         {
             Total = aps.Count, SameChannel = same.Count, SameChannelStrong = same.Count(a => (a.Signal ?? 0) >= 50),
             Channels = aps.Where(a => a.Channel != null).GroupBy(a => a.Channel!.Value).OrderBy(g => g.Key).ToDictionary(g => g.Key.ToString(), g => g.Count()),
-        };
+        };  // ponytail: the per-channel breakdown still merges bands (its keys are channel numbers); band-qualified keys if that matters
     }
 
     /// <summary>Runs a command and returns its output; "" when it cannot start or does not finish in time (it is then killed).</summary>

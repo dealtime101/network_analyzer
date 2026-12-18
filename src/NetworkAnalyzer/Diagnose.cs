@@ -742,7 +742,7 @@ public static partial class Diagnose
                 }
             }
         }
-        var household = timeline.Where(i => i.Type is "lag" or "episode" && i.Zone is "upstream" or "path" && (i.Facts!.NetDownMed ?? 0) < 2 && (i.Facts.NetUpMed ?? 0) < 2).ToList();
+        var household = timeline.Where(i => i.Type is "lag" or "episode" && i.Zone is "upstream" or "path" && i.Facts!.NetDownMed is < 2 && i.Facts.NetUpMed is < 2).ToList();  // unmeasured traffic is not low traffic: no counter, no evidence
         if (household.Count > 0 && nSat == 0)
         {
             h.Score += 1;
@@ -924,7 +924,7 @@ public static partial class Diagnose
         }
         var tot = new Dictionary<long, double>();
         foreach (var name in new[] { "net:down_bps", "net:up_bps" })
-            foreach (var s in cx.Series(name)) tot[(long)s.T] = tot.GetValueOrDefault((long)s.T) + (s.V ?? 0);
+            foreach (var s in cx.Series(name)) if (s.V is { } v) tot[(long)s.T] = tot.GetValueOrDefault((long)s.T) + v;  // a missing measurement is not 0 bit/s
         var inb = tot.Where(kv => badS.Contains(kv.Key)).Select(kv => kv.Value).ToList();
         var outb = tot.Where(kv => !badS.Contains(kv.Key)).Select(kv => kv.Value).ToList();
         if (inb.Count >= 5 && outb.Count > 0)

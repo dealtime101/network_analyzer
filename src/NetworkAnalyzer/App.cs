@@ -375,6 +375,7 @@ public sealed class App
             {
                 if (!body.ContainsKey(k)) continue;
                 double? v = body[k] is JsonValue jv && jv.TryGetValue<string>(out var s) && s == "" ? null : Num(body[k]);
+                if (v is <= 0 or > 100_000) throw new ApiException(Loc.T("err.invalid_number"));  // a subscription speed is a positive, realistic number (or empty)
                 if (k == "plan_down_mbps") c.PlanDownMbps = v; else c.PlanUpMbps = v;
             }
             if (body["router"] is JsonObject r)

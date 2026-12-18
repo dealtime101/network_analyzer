@@ -50,6 +50,8 @@ public static class Api
             builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, p));
             var web = builder.Build();
             var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"127.0.0.1:{p}", $"localhost:{p}", $"[::1]:{p}" };
+            // Browsers omit the default port from the Host header: on port 80 they send "localhost", not "localhost:80".
+            if (p == 80) { allowed.Add("127.0.0.1"); allowed.Add("localhost"); allowed.Add("[::1]"); }
             web.Run(ctx => Handle(app, allowed, ctx));
             try
             {

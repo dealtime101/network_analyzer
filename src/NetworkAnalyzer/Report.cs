@@ -183,6 +183,9 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
 .legend span{margin-right:14px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px}img.shot{max-width:100%;border:1px solid #d0d7de}
 @media print{body{max-width:none}}";
 
+    /// <summary>The notice put at the top of an anonymised HTML document.</summary>
+    public static string AnonBanner(string html) => html.Replace("<body>", $"<body><p class='warn'>{E(T("anon.banner"))}</p>");
+
     static string Ul(IEnumerable<string> items)
     {
         var l = items.ToList();
@@ -329,7 +332,12 @@ public static partial class Loc
 {
     static void RegisterReport()
     {
-        Add("ev.title", "Evidence file for the internet provider", "Dossier de preuves pour le fournisseur d'accès");
+        Add("anon.host", "Host {0}", "Hôte {0}");
+        Add("anon.net", "Network {0}", "Réseau {0}");
+        Add("anon.device", "Device {0}", "Appareil {0}");
+        Add("anon.removed", "[removed]", "[supprimé]");
+        Add("anon.banner", "Anonymised copy: addresses, network and device names, free texts and screenshots were replaced or left out; the same address always has the same pseudonym. Read it through before you share it: this is a best-effort masking, not a guarantee.", "Copie anonymisée : adresses, noms de réseau et d'appareils, textes libres et captures ont été remplacés ou retirés ; une même adresse a toujours le même pseudonyme. Relisez-la avant de la partager : le masquage est fait au mieux, sans garantie.");
+        Add("ev.title","Evidence file for the internet provider", "Dossier de preuves pour le fournisseur d'accès");
         Add("ev.disclaimer", "These are measurements taken from the customer's own computer, listed with their dates. They are not an official measurement of the provider's network, and the readings below are <b>hypotheses</b>, not confirmed causes.", "Ce sont des mesures prises depuis l'ordinateur du client, listées avec leurs dates. Elles ne constituent pas une mesure officielle du réseau du fournisseur, et les lectures ci-dessous sont des <b>hypothèses</b>, pas des causes confirmées.");
         Add("ev.tz", "All times are local time, time zone {0} (UTC{1}).", "Toutes les heures sont en heure locale, fuseau {0} (UTC{1}).");
         Add("ev.session", "Session #{0} — {1} → {2} — connection: {3}", "Session n°{0} — {1} → {2} — connexion : {3}");

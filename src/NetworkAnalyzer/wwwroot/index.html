@@ -122,7 +122,9 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
 <!-- ============ DIAGNOSIS ============ -->
 <section id="tab-diag" class="tab" role="tabpanel" aria-labelledby="tabbtn-diag">
   <div class="card"><div class="row"><label for="dsess" style="margin:0" data-i18n="diag.session"></label><select id="dsess" style="width:320px;max-width:100%;min-width:0"></select>
-    <a class="btn" id="x_html" target="_blank" data-i18n="diag.report"></a><a class="btn" id="x_csv">CSV</a><a class="btn" id="x_json">JSON</a></div></div>
+    <a class="btn" id="x_html" target="_blank" data-i18n="diag.report"></a><a class="btn" id="x_csv">CSV</a><a class="btn" id="x_json">JSON</a></div>
+    <div class="row"><label for="x_anon" style="margin:0" data-i18n="diag.anon"></label><input type="checkbox" id="x_anon"><span class="small muted" data-i18n="diag.anon_hint"></span>
+      <a class="btn" id="x_csv_p" target="_blank" data-i18n="diag.preview_csv"></a><a class="btn" id="x_json_p" target="_blank" data-i18n="diag.preview_json"></a></div></div>
   <div id="dbody"></div>
 </section>
 
@@ -247,7 +249,7 @@ en: {
  'r.analysis_h': 'Analysis', 'r.measures_from': 'Measured speeds taken from session #{0}: ↓ {1} Mbps, ↑ {2} Mbps.', 'r.no_test': 'No saturation test recorded: limits can only be compared with the advertised speed. Run the saturation test.',
  'r.nothing': 'Nothing to report for now (enter your configuration above).', 'r.proposals': 'Proposed changes (none is applied automatically)', 'r.why': 'Why:', 'r.rollback': 'Rollback:', 'r.protocol_h': 'Before/after protocol (evaluating a QoS setting)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'warning', 'sev.problem': 'problem',
- 'hist.h': 'Session history (local)', 'hist.evidence': 'Evidence file for the provider', 'hist.evidence_none': 'Tick at least one session (column A or B) first.',
+ 'hist.h': 'Session history (local)', 'diag.anon': 'Anonymised copy', 'diag.anon_hint': 'Addresses, network and device names, free texts and screenshots are replaced or left out. Check the preview before sharing.', 'diag.preview_csv': 'Preview CSV', 'diag.preview_json': 'Preview JSON', 'hist.evidence': 'Evidence file for the provider', 'hist.evidence_none': 'Tick at least one session (column A or B) first.',
  'tr.h': 'Trends by day and hour', 'tr.link': 'Connection', 'tr.link_all': 'All', 'tr.view': 'Show', 'tr.v.inet_p95': 'Internet latency (p95, ms)', 'tr.v.gw_p95': 'Gateway latency (p95, ms)', 'tr.v.inet_loss': 'Internet loss (%)', 'tr.v.gw_loss': 'Gateway loss (%)',
  'tr.sum': 'Grid over {0} finished session(s). Local clock hours.', 'tr.empty': 'No finished session for this choice.', 'tr.few': 'too few probes', 'tr.none': 'no data', 'tr.cell': '{0}, {1}:00 — {2} probes in {3} session-hour(s)',
  'tr.note': 'Each cell pools every session that covered that day and hour: loss = all probes together, latency = median of the hourly p95. A dot means fewer than {0} probes (not enough to judge), an empty cell no measurement. Highlighted = clearly above the grid median. Gateway high as well as Internet = local problem; Internet only = beyond the router. Saturation-test phases are left out.', 'hist.compare': 'Compare A and B', 'hist.hint': 'A = "before" / Wi-Fi, B = "after" / Ethernet. Repeat each condition 2–3 times for a reliable verdict.', 'hist.running': 'running', 'hist.open': 'Open', 'hist.delete': 'Delete',
@@ -336,7 +338,7 @@ fr: {
  'r.analysis_h': 'Analyse', 'r.measures_from': 'Débits mesurés pris dans la session #{0} : ↓ {1} Mbps, ↑ {2} Mbps.', 'r.no_test': "Aucun test de saturation enregistré : les limites ne peuvent être comparées qu'au débit annoncé. Lancez le test de saturation.",
  'r.nothing': "Rien à signaler pour l'instant (saisissez votre configuration ci-dessus).", 'r.proposals': "Changements proposés (aucun n'est appliqué automatiquement)", 'r.why': 'Pourquoi :', 'r.rollback': 'Retour arrière :', 'r.protocol_h': 'Protocole avant/après (évaluer un réglage QoS)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'attention', 'sev.problem': 'problème',
- 'hist.h': 'Historique des sessions (local)', 'hist.evidence': 'Dossier de preuves pour le fournisseur', 'hist.evidence_none': 'Cochez au moins une session (colonne A ou B) d\'abord.',
+ 'hist.h': 'Historique des sessions (local)', 'diag.anon': 'Copie anonymisée', 'diag.anon_hint': "Adresses, noms de réseau et d'appareils, textes libres et captures sont remplacés ou retirés. Vérifiez l'aperçu avant de partager.", 'diag.preview_csv': 'Aperçu CSV', 'diag.preview_json': 'Aperçu JSON', 'hist.evidence': 'Dossier de preuves pour le fournisseur', 'hist.evidence_none': 'Cochez au moins une session (colonne A ou B) d\'abord.',
  'tr.h': 'Tendances par jour et par heure', 'tr.link': 'Connexion', 'tr.link_all': 'Toutes', 'tr.view': 'Afficher', 'tr.v.inet_p95': 'Latence Internet (p95, ms)', 'tr.v.gw_p95': 'Latence passerelle (p95, ms)', 'tr.v.inet_loss': 'Perte Internet (%)', 'tr.v.gw_loss': 'Perte passerelle (%)',
  'tr.sum': 'Grille sur {0} session(s) terminée(s). Heures locales.', 'tr.empty': 'Aucune session terminée pour ce choix.', 'tr.few': 'trop peu de sondes', 'tr.none': 'aucune donnée', 'tr.cell': '{0}, {1} h — {2} sondes sur {3} heure(s) de session',
  'tr.note': "Chaque case regroupe toutes les sessions qui couvraient ce jour et cette heure : perte = toutes les sondes ensemble, latence = médiane des p95 horaires. Un point signifie moins de {0} sondes (insuffisant pour juger), une case vide aucune mesure. En évidence = nettement au-dessus de la médiane de la grille. Passerelle haute en même temps qu'Internet = problème local ; Internet seul = au-delà du routeur. Les phases du test de saturation sont exclues.", 'hist.compare': 'Comparer A et B', 'hist.hint': 'A = « avant » / Wi-Fi, B = « après » / Ethernet. Répétez 2–3 fois chaque condition pour un verdict fiable.', 'hist.running': 'en cours', 'hist.open': 'Ouvrir', 'hist.delete': 'Supprimer',
@@ -638,7 +640,7 @@ async function showDiag(id) {
   const [r, sd] = await Promise.all([api('/api/session/' + id), api(`/api/session/${id}/series`)]), a = r.analysis, s = r.session;
   if (my !== diagSeq) return;  // a newer request was made while this one was loading: its answer wins, not this one
   shownDiag = String(id);
-  $('#x_html').href = withLang(`/api/session/${id}/report.html`); $('#x_csv').href = withLang(`/api/session/${id}/export.csv`); $('#x_json').href = withLang(`/api/session/${id}/export.json`);
+  setExportLinks(id);
   let h = `<div class="card"><h2>${esc(t('diag.sum_h', s.id, s.label || t('diag.nolabel'), dt(s.started), isRunning(s) ? t('hist.running') : hm(s.ended), s.link))}</h2>${a.summary.map(x => `<p>${esc(x)}</p>`).join('')}</div>`;
   h += `<div class="card"><h2>${t('diag.hyp_h')}</h2><p class="small muted">${t('diag.hyp_note')}</p>`;
   h += a.hypotheses.length ? a.hypotheses.map(x => `<div class="card" style="margin:8px 0"><h3 style="margin-top:0">${esc(x.title)} <span class="badge b-${x.level}">${esc(t('diag.confidence', lvl(x.level)))}</span></h3><b>${t('diag.evidence')}</b>${ul(x.evidence)}${x.counter.length ? `<b>${t('diag.counter')}</b>` + ul(x.counter) : ''}<b>${t('diag.limits')}</b>${ul(x.limits)}<p><b>${t('diag.next')}</b> ${esc(x.next_test)}</p></div>`).join('') : `<p>${t('diag.nohyp')}</p>`;
@@ -720,6 +722,16 @@ $('#r_file').onchange = guard(async () => {
   } finally { $('#r_file').value = ''; await loadRouter(); }  // even after a failure: the shots already saved show up, and the same files can be picked again
 });
 
+// export links of the diagnosis tab; the box asks for the anonymised copy (HTML opens as its own preview, CSV/JSON have a preview link)
+let exportSid = null;
+function setExportLinks(id) {
+  if (id != null) exportSid = id;
+  if (exportSid == null) return;
+  const q = $('#x_anon').checked ? '?anon=1' : '', base = `/api/session/${exportSid}/`;
+  $('#x_html').href = withLang(base + 'report.html' + q); $('#x_csv').href = withLang(base + 'export.csv' + q); $('#x_json').href = withLang(base + 'export.json' + q);
+  $('#x_csv_p').href = withLang(base + 'export.csv?anon=1&preview=1'); $('#x_json_p').href = withLang(base + 'export.json?anon=1&preview=1');
+}
+$('#x_anon').onchange = () => setExportLinks();
 // ---------------------------------------------------------------- history
 let hsel = {a: new Set(), b: new Set()};
 async function loadHist() {

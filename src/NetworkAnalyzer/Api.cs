@@ -187,7 +187,9 @@ public static class Api
                 var ids = (q.TryGetValue("ids", out var raw) ? raw : "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out var n) ? n : -1).Distinct().ToList();
                 if (ids.Count == 0 || ids.Count > 10 || ids.Any(x => x < 0)) throw new ApiException(Loc.T("err.invalid_ids"));
                 var list = ids.Select(app.AnalysisOf).ToList();
-                return new Raw(Encoding.UTF8.GetBytes(Report.EvidenceHtml(list, AppVersion.Semver)), "text/html; charset=utf-8", new() { ["Content-Disposition"] = "inline; filename=\"evidence.html\"" });
+                var ev = Report.EvidenceHtml(list, AppVersion.Semver);
+                if (q.GetValueOrDefault("anon") == "1") ev = Report.AnonBanner(Anonymizer.For(list.Select(x => x.Data), app.Config.Load()).Apply(ev));
+                return new Raw(Encoding.UTF8.GetBytes(ev), "text/html; charset=utf-8", new() { ["Content-Disposition"] = "inline; filename=\"evidence.html\"" });
             }
             if (path == "/api/trends") return app.Trends.Grid(app.Store, q.TryGetValue("link", out var tl) ? tl : null);
             if (path == "/api/router") return app.RouterView();
@@ -206,17 +208,31 @@ public static class Api
                 if (sub == "series") return app.SeriesPayload(sid);
                 // the route is checked first: an unknown one costs nothing, and the CSV (raw data) needs no analysis
                 if ((sub, ext) is not (("export", "csv") or ("export", "json") or ("report", "html"))) throw new ApiException(Loc.T("err.not_found"), 404);
+                // anon=1: the same text, run through the one masking step (addresses, names, free texts; no screenshots).
+                // preview=1: shown in the browser instead of downloaded, so the user reads what would be shared.
+                bool anon = q.GetValueOrDefault("anon") == "1", preview = q.GetValueOrDefault("preview") == "1";
+                string Disp(string file) => (preview ? "inline" : "attachment") + $"; filename=\"{(anon ? "anonymised_" : "")}{file}\"";
                 if (sub == "export" && ext == "csv")
                 {
                     var raw = app.Store.Load(sid) ?? throw new ApiException(Loc.T("err.session_not_found"), 404);
-                    return new Raw(Encoding.UTF8.GetBytes(Report.ExportCsv(raw)), "text/csv; charset=utf-8", new() { ["Content-Disposition"] = $"attachment; filename=\"measurements_session_{sid}.csv\"" });
+                    var csv = Report.ExportCsv(raw);
+                    if (anon) csv = Anonymizer.For(new[] { raw }).Apply(csv);
+                    return new Raw(Encoding.UTF8.GetBytes(csv), preview ? "text/plain; charset=utf-8" : "text/csv; charset=utf-8", new() { ["Content-Disposition"] = Disp($"measurements_session_{sid}.csv") });
                 }
                 var (d, a) = app.AnalysisOf(sid);
                 if (sub == "export" && ext == "json")
-                    return new Raw(Encoding.UTF8.GetBytes(Report.ExportJson(d, a)), "application/json; charset=utf-8", new() { ["Content-Disposition"] = $"attachment; filename=\"session_{sid}.json\"" });
+                {
+                    var json = Report.ExportJson(d, a);
+                    if (anon) json = Anonymizer.For(new[] { d }, app.CfgFor(d)).Apply(json);
+                    return new Raw(Encoding.UTF8.GetBytes(json), preview ? "text/plain; charset=utf-8" : "application/json; charset=utf-8", new() { ["Content-Disposition"] = Disp($"session_{sid}.json") });
+                }
                 if (sub == "report" && ext == "html")
-                    return new Raw(Encoding.UTF8.GetBytes(Report.Html(d, a, app.CfgFor(d), app.ShotsForReport(), AppVersion.Semver)), "text/html; charset=utf-8",
-                        new() { ["Content-Disposition"] = $"inline; filename=\"report_session_{sid}.html\"" });
+                {
+                    var cfgForReport = app.CfgFor(d);
+                    var html = Report.Html(d, a, cfgForReport, anon ? null : app.ShotsForReport(), AppVersion.Semver);
+                    if (anon) html = Report.AnonBanner(Anonymizer.For(new[] { d }, cfgForReport).Apply(html));
+                    return new Raw(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", new() { ["Content-Disposition"] = $"inline; filename=\"{(anon ? "anonymised_" : "")}report_session_{sid}.html\"" });
+                }
             }
             throw new ApiException(Loc.T("err.not_found"), 404);
         }

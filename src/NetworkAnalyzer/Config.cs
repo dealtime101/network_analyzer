@@ -54,6 +54,18 @@ public sealed class RouterConfig
     }
 }
 
+/// <summary>A monitoring setup saved under a name ("Valorant", "Visio", "Télétravail"): destination, duration, default label and connection.
+/// A session started from it keeps a COPY in its header, so editing or deleting the profile later never changes the history.</summary>
+public sealed class MonitorProfile
+{
+    public string Name { get; set; } = "";
+    /// <summary>Custom destination, host or host:port (empty = none).</summary>
+    public string Custom { get; set; } = "";
+    public int Minutes { get; set; } = 15;
+    public string Label { get; set; } = "";
+    public string Link { get; set; } = "auto";
+}
+
 /// <summary>Local settings (config.json). The application does not connect to the router: no router credential exists here.</summary>
 public sealed class AppConfig
 {
@@ -70,6 +82,7 @@ public sealed class AppConfig
     public bool ContinuousEnabled { get; set; }
     public int ContinuousKeepHours { get; set; } = 48;
     public int ContinuousMaxMb { get; set; } = 500;
+    public List<MonitorProfile> Profiles { get; set; } = new();
 }
 
 /// <summary>Write-then-rename that survives a power cut: the data is forced to disk BEFORE the rename makes it the real file,

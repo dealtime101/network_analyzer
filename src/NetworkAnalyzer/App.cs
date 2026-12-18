@@ -37,6 +37,7 @@ public sealed class SessionSummary
     public bool Running { get; set; }
     public Metrics? Metrics { get; set; }
     public bool Loadtest { get; set; }
+    public string? Profile { get; set; }
 }
 
 /// <summary>Application layer: sessions, saturation test, analyses, settings. No HTTP here (see <see cref="Api"/>).</summary>
@@ -119,13 +120,16 @@ public sealed class App
         {
             if (Rec.Running) throw new ApiException(Loc.T("err.running"), 409);
             var cfg = Config.Load();
-            var custom = Str(body, "custom_target")?.Trim() ?? cfg.CustomTarget;
+            MonitorProfile? prof = null;
+            if (Str(body, "profile") is { Length: > 0 } pn)   // what the profile holds is the default of whatever the request leaves out
+                prof = (cfg.Profiles ?? new()).FirstOrDefault(p => p.Name == pn) ?? throw new ApiException(Loc.T("err.profile_not_found"), 404);
+            var custom = Str(body, "custom_target")?.Trim() ?? prof?.Custom ?? cfg.CustomTarget;
             try { Recorder.ParseCustom(custom); }
             catch (ArgumentException e) { throw new ApiException(e.Message); }
             double minutes;
-            try { minutes = Math.Min(180.0, Math.Max(1.0, Num(body["minutes"]) ?? minutesDefault)); }
+            try { minutes = Math.Min(180.0, Math.Max(1.0, Num(body["minutes"]) ?? prof?.Minutes ?? minutesDefault)); }
             catch (ApiException) { throw new ApiException(Loc.T("err.invalid_duration")); }
-            var link = Str(body, "link") ?? "auto";
+            var link = Str(body, "link") ?? prof?.Link ?? "auto";
             if (link is not ("auto" or "wifi" or "ethernet")) throw new ApiException(Loc.T("err.invalid_link"));
             var e2 = GetEnv(refresh: true);
             List<Target> targets;
@@ -133,11 +137,16 @@ public sealed class App
             catch (ArgumentException e) { throw new ApiException(e.Message); }
             var snap = new ConfigSnapshot { Router = cfg.Router, PlanDownMbps = cfg.PlanDownMbps, PlanUpMbps = cfg.PlanUpMbps };
             var label = Str(body, "label");
-            label = string.IsNullOrEmpty(label) ? labelDefault : label;
+            label = string.IsNullOrEmpty(label) ? (prof is { Label.Length: > 0 } ? prof.Label : prof?.Name ?? labelDefault) : label;
             if (label.Length > 80) label = label[..80];
             int sid;
             try { sid = Rec.Start(e2, targets, minutes, label, link, snap); }
             catch (InvalidOperationException e) { throw new ApiException(e.Message, 409); }  // still closing the previous session: a clean 409, not a server error, and nothing changed
+            if (prof != null)
+            {
+                var copy = new MonitorProfile { Name = prof.Name, Custom = custom, Minutes = (int)Math.Round(minutes), Label = label, Link = link };   // what was USED, not what the profile says now
+                Rec.SetMeta(m => m.Profile = copy);
+            }
             if (custom != cfg.CustomTarget) Config.Update(c => c.CustomTarget = custom);  // only once the start is accepted
             Load = null;
             return sid;
@@ -279,7 +288,7 @@ public sealed class App
                     LogError("ANALYSE", $"session {h.Id}", e);   // ...and leaves a trace for whoever looks for the cause
                 }
             }
-            res.Add(new SessionSummary { Id = h.Id, Started = h.Started, Ended = h.Ended, Label = h.Label, Link = h.Link, PlannedS = h.PlannedS, Running = running, Metrics = m, Loadtest = h.Meta.Loadtest != null });
+            res.Add(new SessionSummary { Id = h.Id, Started = h.Started, Ended = h.Ended, Label = h.Label, Link = h.Link, PlannedS = h.PlannedS, Running = running, Metrics = m, Loadtest = h.Meta.Loadtest != null, Profile = h.Meta.Profile?.Name });
         }
         return res;
     }
@@ -447,6 +456,30 @@ public sealed class App
     static readonly string[] HostKeys = { "custom_target", "gateway_override" };
     static readonly string[] PlanKeys = { "plan_down_mbps", "plan_up_mbps" };
 
+    public const int MaxProfiles = 20;
+
+    /// <summary>The whole list at once (the page sends the list it shows). Names are unique, whatever the case.</summary>
+    static List<MonitorProfile> ParseProfiles(JsonNode? node)
+    {
+        if (node is not JsonArray arr || arr.Count > MaxProfiles) throw new ApiException(Loc.T("err.invalid_profile"));
+        var res = new List<MonitorProfile>();
+        foreach (var n in arr)
+        {
+            if (n is not JsonObject o) throw new ApiException(Loc.T("err.invalid_profile"));
+            var name = (Str(o, "name") ?? "").Trim();
+            var custom = (Str(o, "custom") ?? "").Trim();
+            var label = Str(o, "label") ?? "";
+            var link = Str(o, "link") ?? "auto";
+            var mins = Num(o["minutes"]) ?? 15;
+            if (name.Length is 0 or > 30 || label.Length > 80 || link is not ("auto" or "wifi" or "ethernet") || mins != Math.Floor(mins) || mins < 1 || mins > 180
+                || res.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new ApiException(Loc.T("err.invalid_profile"));
+            try { Recorder.ParseCustom(custom); } catch (ArgumentException e) { throw new ApiException(e.Message); }
+            res.Add(new MonitorProfile { Name = name, Custom = custom, Minutes = (int)mins, Label = label, Link = link });
+        }
+        return res;
+    }
+
     public AppConfig SaveConfig(JsonObject body)
     {
         return Config.Update(c =>
@@ -481,6 +514,7 @@ public sealed class App
                 if (n is not { } nv || nv != Math.Floor(nv) || nv < lo || nv > hi) throw new ApiException(Loc.T("err.invalid_number"));
                 if (k == "continuous_keep_hours") c.ContinuousKeepHours = (int)nv; else c.ContinuousMaxMb = (int)nv;
             }
+            if (body.ContainsKey("profiles")) c.Profiles = ParseProfiles(body["profiles"]);
             if (body.ContainsKey("mark_hotkey"))
             {
                 var raw = body["mark_hotkey"];

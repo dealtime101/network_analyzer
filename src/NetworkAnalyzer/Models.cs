@@ -199,6 +199,8 @@ public sealed class SessionMeta
     public Metrics? Metrics { get; set; }
     /// <summary>One segment of the continuous monitoring (see <see cref="ContinuousMonitor"/>): the only sessions that are deleted by themselves.</summary>
     public bool Continuous { get; set; }
+    /// <summary>Copy of the profile this session was started from (null = none).</summary>
+    public MonitorProfile? Profile { get; set; }
 }
 
 public sealed class SessionData

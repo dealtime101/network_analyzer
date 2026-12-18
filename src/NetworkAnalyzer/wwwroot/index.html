@@ -67,6 +67,11 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
         <div style="flex:1"><label for="link" data-i18n="live.link"></label><select id="link" style="width:100%"><option value="auto" data-i18n="link.auto"></option><option value="wifi" data-i18n="link.wifi"></option><option value="ethernet" data-i18n="link.ethernet"></option></select></div>
         <div style="flex:2"><label for="custom" data-i18n-html="live.custom"></label><input id="custom" data-i18n-ph="live.custom_ph" style="width:100%"></div>
       </div>
+      <div class="row">
+        <div style="flex:1"><label for="prof" data-i18n="prof.pick"></label><select id="prof" style="width:100%"></select></div>
+        <div style="flex:1"><label for="prof_name" data-i18n="prof.name"></label><input id="prof_name" maxlength="30" style="width:100%" autocomplete="off"></div>
+        <div style="align-self:flex-end"><button class="btn" id="prof_save" data-i18n="prof.save"></button> <button class="btn" id="prof_del" data-i18n="prof.delete"></button></div>
+      </div>
       <p class="small muted" data-i18n="live.blurb"></p>
       <div class="row"><button class="btn primary" id="start" data-i18n="live.start"></button><button class="btn" id="stop" disabled data-i18n="live.stop"></button><span id="remain" class="muted"></span></div>
       <ul id="notes" class="small muted"></ul>
@@ -176,7 +181,9 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
 
 <!-- ============ HISTORY ============ -->
 <section id="tab-hist" class="tab" role="tabpanel" aria-labelledby="tabbtn-hist">
-  <div class="card"><h2 data-i18n="hist.h"></h2><div style="overflow-x:auto"><table id="htab"></table></div>
+  <div class="card"><h2 data-i18n="hist.h"></h2>
+    <div style="display:none"><label for="h_prof" data-i18n="prof.filter"></label> <select id="h_prof"></select></div>
+    <div style="overflow-x:auto"><table id="htab"></table></div>
     <div class="row" style="margin-top:8px"><button class="btn primary" id="cmp" data-i18n="hist.compare"></button><button class="btn" id="evid" data-i18n="hist.evidence"></button><span class="small muted" data-i18n="hist.hint"></span></div>
     <div id="cmpres"></div></div>
   <div class="card"><h2 data-i18n="tr.h"></h2>
@@ -274,6 +281,7 @@ en: {
  'r.nothing': 'Nothing to report for now (enter your configuration above).', 'r.proposals': 'Proposed changes (none is applied automatically)', 'r.why': 'Why:', 'r.rollback': 'Rollback:', 'r.protocol_h': 'Before/after protocol (evaluating a QoS setting)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'warning', 'sev.problem': 'problem',
  'hist.h': 'Session history (local)',
+ 'prof.pick': 'Profile', 'prof.none': '— none —', 'prof.name': 'Profile name', 'prof.save': 'Save as profile', 'prof.delete': 'Delete profile', 'prof.saved': 'Profile "{0}" saved.', 'prof.deleted': 'Profile "{0}" deleted.', 'prof.filter': 'Profile', 'prof.all': 'All sessions',
  'sat.other_pc': 'Test towards another PC of the home network (instead of Cloudflare)', 'sat.other_pc_p': 'Leave empty to use the Internet. To test only your Wi-Fi or cabling, start the test server on the other PC (card below on that PC), then type the address and the 6-digit code it shows. If the latency under load rises here too, the cause is local, not your Internet line.', 'sat.url': 'Address of the other PC', 'sat.code': 'Pairing code',
  'lan.h': 'Test server for another PC', 'lan.p': 'Turns this PC into the target of a saturation test started from another PC. Off by default: it opens a port to your local network only for the chosen time or volume, and answers only to the pairing code.', 'lan.min': 'Duration (min)', 'lan.cap': 'Volume ceiling (MB)', 'lan.port': 'Port', 'lan.confirm': 'I confirm: this PC accepts connections from my local network until the time or the volume is used up.', 'lan.start': 'Start the test server', 'lan.stop': 'Stop the test server',
  'lan.running': 'Running. Pairing code: {0}. Used {1} of {2} MB, about {3} min left. Type one of these addresses on the other PC:', 'lan.firewall': 'Windows may ask to let this application through the firewall: allow it on private networks only. The server is plain HTTP, the code only keeps other devices of the network from using it.',
@@ -372,6 +380,7 @@ fr: {
  'r.nothing': "Rien à signaler pour l'instant (saisissez votre configuration ci-dessus).", 'r.proposals': "Changements proposés (aucun n'est appliqué automatiquement)", 'r.why': 'Pourquoi :', 'r.rollback': 'Retour arrière :', 'r.protocol_h': 'Protocole avant/après (évaluer un réglage QoS)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'attention', 'sev.problem': 'problème',
  'hist.h': 'Historique des sessions (local)',
+ 'prof.pick': 'Profil', 'prof.none': '— aucun —', 'prof.name': 'Nom du profil', 'prof.save': 'Enregistrer comme profil', 'prof.delete': 'Supprimer le profil', 'prof.saved': 'Profil « {0} » enregistré.', 'prof.deleted': 'Profil « {0} » supprimé.', 'prof.filter': 'Profil', 'prof.all': 'Toutes les sessions',
  'sat.other_pc': 'Test vers un autre PC du réseau local (au lieu de Cloudflare)', 'sat.other_pc_p': "Laissez vide pour utiliser Internet. Pour tester seulement votre Wi-Fi ou votre câblage, démarrez le serveur de test sur l'autre PC (carte ci-dessous, sur ce PC), puis saisissez l'adresse et le code à 6 chiffres qu'il affiche. Si la latence sous charge monte aussi ici, la cause est locale, pas votre ligne Internet.", 'sat.url': "Adresse de l'autre PC", 'sat.code': "Code d'appairage",
  'lan.h': 'Serveur de test pour un autre PC', 'lan.p': "Fait de ce PC la cible d'un test de saturation lancé depuis un autre PC. Éteint par défaut : il n'ouvre un port sur votre réseau local que pendant la durée ou le volume choisis, et ne répond qu'avec le code d'appairage.", 'lan.min': 'Durée (min)', 'lan.cap': 'Plafond de volume (Mo)', 'lan.port': 'Port', 'lan.confirm': "Je confirme : ce PC accepte les connexions de mon réseau local jusqu'à la fin de la durée ou du volume.", 'lan.start': 'Démarrer le serveur de test', 'lan.stop': 'Arrêter le serveur de test',
  'lan.running': "En marche. Code d'appairage : {0}. {1} Mo utilisés sur {2}, environ {3} min restantes. Saisissez une de ces adresses sur l'autre PC :", 'lan.firewall': "Windows peut demander d'autoriser cette application dans le pare-feu : autorisez-la sur les réseaux privés seulement. Le serveur est en HTTP simple, le code empêche seulement les autres appareils du réseau de s'en servir.",
@@ -566,9 +575,34 @@ function drawAll(map, targets, t0, t1, marks, phases, ids = {lat: 'c_lat', net: 
 }
 
 // ---------------------------------------------------------------- live monitoring
-$$('#dur button').forEach(b => b.onclick = () => { minutes = +b.dataset.min; $$('#dur button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+const setMinutes = m => { minutes = m; $$('#dur button').forEach(x => { const on = +x.dataset.min === m; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
+$$('#dur button').forEach(b => b.onclick = () => setMinutes(+b.dataset.min));
+// ---- profiles: a named setup (destination, duration, label, connection) started in one choice
+let profiles = [];
+async function loadProfiles(keep) {
+  profiles = (await api('/api/config')).profiles || [];
+  $('#prof').innerHTML = `<option value="">${esc(t('prof.none'))}</option>` + profiles.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+  if (keep && profiles.some(p => p.name === keep)) $('#prof').value = keep;
+}
+$('#prof').onchange = () => {
+  const p = profiles.find(x => x.name === $('#prof').value); if (!p) return;
+  setMinutes(p.minutes); $('#label').value = p.label || p.name; $('#link').value = p.link; $('#custom').value = p.custom; $('#prof_name').value = p.name;
+};
+const saveProfiles = async (list, keep) => { await api('/api/config', {profiles: list}); await loadProfiles(keep); };
+$('#prof_save').onclick = guard(async () => {
+  const name = $('#prof_name').value.trim();
+  const p = {name, custom: $('#custom').value.trim(), minutes, label: $('#label').value, link: $('#link').value};
+  const same = x => x.name.toLowerCase() === name.toLowerCase();
+  await saveProfiles(profiles.some(same) ? profiles.map(x => same(x) ? p : x) : [...profiles, p], name);
+  toast(t('prof.saved', name));
+});
+$('#prof_del').onclick = guard(async () => {
+  const n = $('#prof').value; if (!n) return;
+  await saveProfiles(profiles.filter(x => x.name !== n)); toast(t('prof.deleted', n));
+});
+$('#h_prof').onchange = guard(loadHist);
 $('#start').onclick = guard(async () => {
-  await api('/api/session/start', {minutes, label: $('#label').value, link: $('#link').value, custom_target: $('#custom').value});
+  await api('/api/session/start', {minutes, label: $('#label').value, link: $('#link').value, custom_target: $('#custom').value, profile: $('#prof').value || undefined});
   live = {series: {}, last: 0, targets: [], status: {}, stats: {}, lt: null}; toast(t('live.started')); poll();
 });
 $('#stop').onclick = guard(async () => { await api('/api/session/stop', {}); toast(t('live.stopped')); poll(); $('#seediag').style.display = ''; });
@@ -798,13 +832,18 @@ let hsel = {a: new Set(), b: new Set()};
 async function loadHist() {
   loadTrends().catch(e => toast('⚠ ' + e.message, 8000));
   loadExperiments().catch(e => toast('⚠ ' + e.message, 8000));
-  const list = await api('/api/sessions');
+  const all = await api('/api/sessions');
   // a deleted session must not stay selected for the comparison (its id would still be sent to /api/compare)
-  const alive = new Set(list.map(s => s.id));
+  const alive = new Set(all.map(s => s.id));
+  // filter by profile (the usage the session was started for)
+  const names = [...new Set(all.map(s => s.profile).filter(Boolean))], fp = $('#h_prof').value;
+  $('#h_prof').innerHTML = `<option value="">${esc(t('prof.all'))}</option>` + names.map(n => `<option value="${esc(n)}" ${n === fp ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#h_prof').parentElement.style.display = names.length ? '' : 'none';
+  const list = names.includes(fp) ? all.filter(s => s.profile === fp) : all;
   for (const g of ['a', 'b']) for (const id of [...hsel[g]]) if (!alive.has(id)) hsel[g].delete(id);
   $('#htab').innerHTML = `<tr><th>A</th><th>B</th><th>#</th><th>${t('hist.th.date')}</th><th>${t('hist.th.label')}</th><th>${t('hist.th.link')}</th><th class="n">${t('hist.th.duration')}</th><th class="n">${t('hist.th.incidents')}</th><th class="n">${t('hist.th.gw')}</th><th class="n">${t('hist.th.inet')}</th><th class="n">${t('hist.th.loss')}</th><th class="n">${t('hist.th.dup')}</th><th class="n">${t('hist.th.ddown')}</th><th class="n">${t('hist.th.speed')}</th><th></th></tr>` +
     list.map(s => { const m = s.metrics || {}; return `<tr><td><input type="checkbox" data-g="a" aria-label="${esc(t('hist.in_group', s.id, 'A'))}" value="${s.id}" ${hsel.a.has(s.id) ? 'checked' : ''}></td><td><input type="checkbox" data-g="b" aria-label="${esc(t('hist.in_group', s.id, 'B'))}" value="${s.id}" ${hsel.b.has(s.id) ? 'checked' : ''}></td>
-      <td>${s.id}</td><td>${dt(s.started)}</td><td><button type="button" class="linklike" data-ren="${s.id}" title="${esc(t('hist.rename'))}" aria-label="${esc(t('hist.rename_aria', s.id, s.label || '—'))}">${esc(s.label || '—')}</button></td><td>${esc(s.link || '')}</td><td class="n">${s.ended ? fmt((s.ended - s.started) / 60) + ' min' : t('hist.running')}</td><td class="n">${m.incidents ?? '—'}</td>
+      <td>${s.id}</td><td>${dt(s.started)}</td><td><button type="button" class="linklike" data-ren="${s.id}" title="${esc(t('hist.rename'))}" aria-label="${esc(t('hist.rename_aria', s.id, s.label || '—'))}">${esc(s.label || '—')}</button>${s.profile ? ` <span class="small muted">[${esc(s.profile)}]</span>` : ''}</td><td>${esc(s.link || '')}</td><td class="n">${s.ended ? fmt((s.ended - s.started) / 60) + ' min' : t('hist.running')}</td><td class="n">${m.incidents ?? '—'}</td>
       <td class="n">${fmt(m.gw_p95, 1)}</td><td class="n">${fmt(m.inet_p95, 1)}</td><td class="n">${fmt(m.inet_loss, 1)}</td><td class="n">${m.bloat_up != null ? '+' + fmt(m.bloat_up) : '—'}</td><td class="n">${m.bloat_down != null ? '+' + fmt(m.bloat_down) : '—'}</td><td class="n">${fmt(m.down_mbps)} / ${fmt(m.up_mbps)}</td>
       <td><button class="btn" data-open="${s.id}" style="padding:0 8px" aria-label="${esc(t('hist.open_aria', s.id))}">${t('hist.open')}</button> <button class="btn" data-rm="${s.id}" style="padding:0 8px" aria-label="${esc(t('hist.delete_aria', s.id))}">${t('hist.delete')}</button></td></tr>`; }).join('');
   // a session sits in group A or group B, never both: ticking one box clears the other
@@ -906,7 +945,7 @@ $('#cmp').onclick = guard(async () => {
 });
 
 // ---------------------------------------------------------------- start
-applyI18n(); loadEnv(false); api('/api/config').then(c => { $('#custom').value = c.custom_target || ''; }).catch(() => {});
+applyI18n(); loadEnv(false); api('/api/config').then(c => { $('#custom').value = c.custom_target || ''; }).catch(() => {}); loadProfiles().catch(() => {});
 poll();
 const TABS = ['live', 'sat', 'diag', 'router', 'hist', 'help'];
 const startTab = location.hash.slice(1); if (TABS.includes(startTab)) showTab(startTab);

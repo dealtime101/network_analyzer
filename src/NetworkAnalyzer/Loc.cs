@@ -116,7 +116,9 @@ public static partial class Loc
         Add("err.config_unreadable", "The settings file exists but cannot be read, so nothing was saved over it. Fix its permissions or move it away, then try again.", "Le fichier de réglages existe mais ne peut pas être lu : rien n'a été enregistré par-dessus. Corrigez ses droits ou déplacez-le, puis réessayez.");
         Add("err.test_running", "A test is already running.", "Un test est déjà en cours.");
         Add("err.session_too_short", "The running monitoring ends before the test is over ({0} s): restart it with more minutes.", "La surveillance en cours se termine avant la fin du test ({0} s) : relancez-la avec plus de minutes.");
-        Add("err.invalid_pair_code", "The pairing code is 6 digits.", "Le code d'appairage comporte 6 chiffres.");
+        Add("err.invalid_profile", "A profile needs a name (30 characters at most, one per name), a duration of 1 to 180 minutes, a label of 80 characters at most and a valid destination. 20 profiles at most.", "Un profil demande un nom (30 caractères au plus, un par nom), une durée de 1 à 180 minutes, un libellé de 80 caractères au plus et une destination valide. 20 profils au plus.");
+        Add("err.profile_not_found", "Profile not found.", "Profil introuvable.");
+        Add("err.invalid_pair_code","The pairing code is 6 digits.", "Le code d'appairage comporte 6 chiffres.");
         Add("err.invalid_lan", "Port 1024-65535, duration 1-60 minutes, volume 50-5000 MB.", "Port 1024-65535, durée 1-60 minutes, volume 50-5000 Mo.");
         Add("err.lan_running", "The test server is already running.", "Le serveur de test est déjà démarré.");
         Add("err.lan_port", "Port {0} is already in use: choose another.", "Le port {0} est déjà utilisé : choisissez-en un autre.");

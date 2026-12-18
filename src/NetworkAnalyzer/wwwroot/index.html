@@ -180,7 +180,7 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
 const I18N = {
 en: {
  'app.title': 'Network Analyzer', 'lang.label': 'Language', 'nav.live': 'Monitoring', 'nav.sat': 'Saturation test', 'nav.diag': 'Diagnosis', 'nav.router': 'Router & QoS', 'nav.hist': 'History', 'nav.help': 'Help & protocol',
- 'pill.stopped': 'Stopped', 'pill.running': 'Monitoring in progress', 'pill.down': 'Server unreachable',
+ 'pill.stopped': 'Stopped', 'pill.running': 'Monitoring in progress', 'pill.down': 'Server unreachable', 'err.unreadable': 'Unreadable response from the server.',
  'live.dur_aria': 'Session duration', 'hist.open_aria': 'Open session {0}', 'hist.delete_aria': 'Delete session {0}', 'live.start_h': 'Start a monitoring session', 'live.label': 'Label (optional, e.g. "before QoS", "Ethernet")', 'live.link': 'Connection used', 'link.auto': 'Automatic detection', 'link.wifi': 'Wi-Fi', 'link.ethernet': 'Ethernet (cable)',
  'live.custom': 'Custom destination (game server…): <code>host</code> or <code>host:port</code>', 'live.custom_ph': 'e.g. 203.0.113.10 or game.example.net:27015',
  'live.blurb': 'Pings every second to the gateway, 3 independent Internet destinations (Cloudflare, Google, Quad9) and your destination; DNS every 5 s. Traffic generated: ≈ 1 to 2 KB/s (≈ 2 to 4 MB for 30 min). A target that does not answer ping is flagged (and measured over TCP when possible).',
@@ -265,7 +265,7 @@ en: {
 },
 fr: {
  'app.title': 'Analyseur réseau', 'lang.label': 'Langue', 'nav.live': 'Surveillance', 'nav.sat': 'Test de saturation', 'nav.diag': 'Diagnostic', 'nav.router': 'Routeur & QoS', 'nav.hist': 'Historique', 'nav.help': 'Aide & protocole',
- 'pill.stopped': 'Arrêtée', 'pill.running': 'Surveillance en cours', 'pill.down': 'Serveur injoignable',
+ 'pill.stopped': 'Arrêtée', 'pill.running': 'Surveillance en cours', 'pill.down': 'Serveur injoignable', 'err.unreadable': 'Réponse illisible du serveur.',
  'live.dur_aria': 'Durée de la session', 'hist.open_aria': 'Ouvrir la session {0}', 'hist.delete_aria': 'Supprimer la session {0}', 'live.start_h': 'Lancer une surveillance', 'live.label': 'Libellé (facultatif, ex. « avant QoS », « Ethernet »)', 'live.link': 'Connexion utilisée', 'link.auto': 'Détection automatique', 'link.wifi': 'Wi-Fi', 'link.ethernet': 'Ethernet (câble)',
  'live.custom': 'Destination personnalisée (serveur de jeu…) : <code>hôte</code> ou <code>hôte:port</code>', 'live.custom_ph': 'ex. 203.0.113.10 ou jeu.example.net:27015',
  'live.blurb': 'Pings toutes les secondes vers la passerelle, 3 destinations Internet indépendantes (Cloudflare, Google, Quad9) et votre destination ; DNS toutes les 5 s. Trafic généré : ≈ 1 à 2 Ko/s (≈ 2 à 4 Mo pour 30 min). Une cible qui ne répond pas au ping est signalée (et mesurée en TCP si possible).',
@@ -367,7 +367,8 @@ async function api(path, body) {
   const headers = {'X-Lang': LANG};
   const opt = body === undefined ? {headers} : {method: 'POST', headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(body)};
   const r = await fetch(path, opt);
-  const j = await r.json().catch(() => ({error: 'Unreadable response'}));
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error(t('err.unreadable')); }  // truncated or not JSON, whatever the status: an error, never data
   if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; throw e; }
   return j;
 }
@@ -409,8 +410,8 @@ function capLabels() {
 }
 function setLang(l) {
   LANG = l; try { localStorage.setItem('lang', l); } catch (e) { /* ignore */ }
-  applyI18n(); loadEnv(false);
-  if (lastLive) renderLive(lastLive);
+  applyI18n(); guard(loadEnv)(false);
+if (lastLive) renderLive(lastLive);
   showTab(currentTab, true);
 }
 $$('#langs button').forEach(b => b.onclick = () => setLang(b.dataset.lang));
@@ -557,7 +558,10 @@ async function poll() {
     $('#ver').textContent = 'v' + d.version; live.datadir = d.data_dir; $('#datadir').textContent = d.data_dir;
     live.targets = d.targets.length ? d.targets : live.targets; live.status = d.status; live.stats = d.stats; live.lt = d.loadtest;
     renderLive(d);
-  } catch (e) { $('#pill').textContent = t('pill.down'); }
+  } catch (e) {
+    console.error(e);  // a drawing error lands here too: leave a trace instead of blaming the server in silence
+    $('#pill').textContent = t('pill.down'); $('#pill').className = '';  // no "monitoring" look while the state is unknown
+  }
   poll.busy = false;
 }
 // the data keeps being collected (each poll asks for what is new), but a hidden page asks only every 5th second
@@ -683,11 +687,12 @@ $('#r_save').onclick = guard(async () => {
   $('#r_msg').textContent = t('r.saved'); routerDirty = false; await loadRouter();
 });
 $('#r_file').onchange = guard(async () => {
-  for (const f of $('#r_file').files) {
-    const uri = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(f); });
-    await api('/api/router/shot', {data: uri});
-  }
-  $('#r_file').value = ''; await loadRouter();
+  try {
+    for (const f of $('#r_file').files) {
+      const uri = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(f); });
+      await api('/api/router/shot', {data: uri});
+    }
+  } finally { $('#r_file').value = ''; await loadRouter(); }  // even after a failure: the shots already saved show up, and the same files can be picked again
 });
 
 // ---------------------------------------------------------------- history
@@ -710,8 +715,8 @@ async function loadHist() {
     const other = $(`#htab [data-g="${o}"][value="${id}"]`); if (other) other.checked = false;
   });
   $$('#htab [data-open]').forEach(b => b.onclick = () => { wantDiag = b.dataset.open; showTab('diag'); });
-  $$('#htab [data-rm]').forEach(b => b.onclick = guard(async () => { if (confirm(t('hist.confirm_delete', b.dataset.rm))) { await api(`/api/session/${b.dataset.rm}/delete`, {}); loadHist(); } }));
-  $$('#htab [data-ren]').forEach(b => b.onclick = guard(async () => { const l = prompt(t('hist.rename_prompt'), b.textContent === '—' ? '' : b.textContent); if (l !== null) { await api(`/api/session/${b.dataset.ren}/label`, {label: l}); loadHist(); } }));
+  $$('#htab [data-rm]').forEach(b => b.onclick = guard(async () => { if (confirm(t('hist.confirm_delete', b.dataset.rm))) { await api(`/api/session/${b.dataset.rm}/delete`, {}); await loadHist(); } }));
+  $$('#htab [data-ren]').forEach(b => b.onclick = guard(async () => { const l = prompt(t('hist.rename_prompt'), b.textContent === '—' ? '' : b.textContent); if (l !== null) { await api(`/api/session/${b.dataset.ren}/label`, {label: l}); await loadHist(); } }));
 }
 $('#cmp').onclick = guard(async () => {
   const r = await api('/api/compare', {a: [...hsel.a], b: [...hsel.b]});

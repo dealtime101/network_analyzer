@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace NetworkAnalyzer;
 
-/// <summary>Outcome of one probe. Info holds a short code: "" (ok), timeout, unreachable, error, port_closed, tcp, truncated, or a DNS rcode name.</summary>
+/// <summary>Outcome of one probe. Info holds a short code: "" (ok), timeout, unreachable, name_not_found, error, port_closed, tcp, truncated, or a DNS rcode name.</summary>
 public readonly record struct ProbeResult(bool Ok, double? Ms, string Info);
 
 /// <summary>
@@ -81,8 +81,10 @@ public static class Probes
         using var cts = new CancellationTokenSource(timeoutMs);
         try
         {
-            var ip = IPAddress.TryParse(host, out var parsed) ? parsed : await (resolve ?? ((h, t) => ResolveAsync(h, 0, t)))(host, cts.Token);
-            if (ip is null) return new ProbeResult(false, null, "unreachable");
+            IPAddress? ip;
+            try { ip = IPAddress.TryParse(host, out var parsed) ? parsed : await (resolve ?? ((h, t) => ResolveAsync(h, 0, t)))(host, cts.Token); }
+            catch (SocketException) { return new ProbeResult(false, null, "name_not_found"); }   // the name did not resolve: a DNS problem, not an unreachable host
+            if (ip is null) return new ProbeResult(false, null, "name_not_found");
             var sw = Stopwatch.StartNew();
             using var c = new TcpClient(ip.AddressFamily);
             await c.ConnectAsync(ip, port, cts.Token);
@@ -262,6 +264,7 @@ public static class Probes
         IPAddress? dest;
         try { dest = await ResolveAsync(host, 4, ct); }
         catch (SocketException) { return new TraceResult { Error = "name_not_found" }; }
+        catch (OperationCanceledException) { return new TraceResult { Error = "cancelled" }; }   // same answer as a cancellation during the hops
         if (dest is null) return new TraceResult { Error = "name_not_found" };
         var hops = new List<TraceHop>();
         try

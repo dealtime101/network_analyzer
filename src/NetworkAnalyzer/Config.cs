@@ -76,7 +76,7 @@ public static class DurableFile
             }
             File.Move(tmp, path, true);
         }
-        catch { try { File.Delete(tmp); } catch (IOException) { } throw; }
+        catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }   // the cleanup must never replace the original error
     }
 }
 

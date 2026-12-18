@@ -11,7 +11,14 @@ static class Program
         ApplicationConfiguration.Initialize();
         // The engine is the one of NetworkAnalyzer.exe; port 0 = any free port, so several windows never clash.
         var app = new App();
-        var (web, port) = Api.StartAsync(app, 0).GetAwaiter().GetResult();
+        Microsoft.AspNetCore.Builder.WebApplication web;
+        int port;
+        try { (web, port) = Api.StartAsync(app, 0).GetAwaiter().GetResult(); }
+        catch (Exception e)  // no window exists yet: say why instead of closing silently
+        {
+            MessageBox.Show($"The local server could not start:\n{e.Message}", "Network Analyzer");
+            return 1;
+        }
         var view = new WebView2 { Dock = DockStyle.Fill };
         var form = new Form { Text = $"Network Analyzer {AppVersion.Display}", Width = Math.Min(1280, Screen.PrimaryScreen!.WorkingArea.Width), Height = Math.Min(860, Screen.PrimaryScreen!.WorkingArea.Height), StartPosition = FormStartPosition.CenterScreen };
         form.Controls.Add(view);

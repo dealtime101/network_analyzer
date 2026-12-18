@@ -553,7 +553,10 @@ public sealed class Recorder : IDisposable
                 {
                     foreach (var h in hs)
                     {
-                        var res = await Probes.TracerouteAsync(h, 20, ct);
+                        // one host failing (anything but the session stopping) is recorded as a failed trace; the next hosts are still traced
+                        TraceResult res;
+                        try { res = await Probes.TracerouteAsync(h, 20, ct); }
+                        catch (Exception e) when (e is not OperationCanceledException) { res = new TraceResult { Error = "failed" }; }
                         w.Trace(Clock.Now(), h, res);
                     }
                 }

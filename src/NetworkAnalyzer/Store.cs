@@ -180,10 +180,10 @@ public sealed class SessionStore
                 foreach (var t in d.Traces) w.WriteLine(JsonSerializer.Serialize(new object?[] { "tr", t.T, t.Target, JsonSerializer.SerializeToElement(t.Data, Json.Options) }));
             }
         }
-        catch { try { File.Delete(tmp); } catch (IOException) { } throw; }
+        catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }
         int id = Create(h);
         try { File.Move(tmp, LinesPath(id), true); }   // the empty file Create reserved is ours: replaced by the finished one
-        catch { try { File.Delete(tmp); } catch (IOException) { } Delete(id); throw; }   // a write failure must not leave an empty session listed with the full header
+        catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Delete(id); throw; }   // a write failure must not leave an empty session listed with the full header
         return id;
     }
 }

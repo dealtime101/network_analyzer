@@ -340,9 +340,9 @@ public static partial class Loc
         Add("ev.th.reading", "Reading (hypothesis)", "Lecture (hypothèse)");
         Add("ev.h.compare", "Router versus Internet destinations", "Routeur et destinations Internet");
         Add("ev.th.target", "Destination", "Destination");
-        Add("ev.cmp.router_ok", "The router answered normally (loss {0} %) while the Internet destinations lost {1} % of the pings: this fits a problem beyond the router, which the measurements alone cannot place more precisely.", "Le routeur a répondu normalement (perte {0} %) alors que les destinations Internet ont perdu {1} % des pings : cela correspond à un problème au-delà du routeur, que les mesures seules ne permettent pas de situer plus précisément.");
-        Add("ev.cmp.router_bad", "The router itself lost {0} % of the pings: the local network (Wi-Fi, cable, router) cannot be ruled out as the origin.", "Le routeur lui-même a perdu {0} % des pings : le réseau local (Wi-Fi, câble, routeur) ne peut pas être exclu comme origine.");
-        Add("ev.cmp.clean", "No significant loss: the router lost {0} % and the Internet destinations {1} %.", "Aucune perte significative : le routeur a perdu {0} % et les destinations Internet {1} %.");
+        Add("ev.cmp.router_ok", "The router answered normally (loss {0}%) while the Internet destinations lost {1}% of the pings: this fits a problem beyond the router, which the measurements alone cannot place more precisely.", "Le routeur a répondu normalement (perte {0} %) alors que les destinations Internet ont perdu {1} % des pings : cela correspond à un problème au-delà du routeur, que les mesures seules ne permettent pas de situer plus précisément.");
+        Add("ev.cmp.router_bad", "The router itself lost {0}% of the pings: the local network (Wi-Fi, cable, router) cannot be ruled out as the origin.", "Le routeur lui-même a perdu {0} % des pings : le réseau local (Wi-Fi, câble, routeur) ne peut pas être exclu comme origine.");
+        Add("ev.cmp.clean", "No significant loss: the router lost {0}% and the Internet destinations {1}%.", "Aucune perte significative : le routeur a perdu {0} % et les destinations Internet {1} %.");
         Add("ev.h.traces", "Route traces taken during the incidents", "Traceroutes pris pendant les incidents");
         Add("ev.notraces", "No route trace was taken during an incident.", "Aucun traceroute n'a été pris pendant un incident.");
         Add("ev.h.method", "How it was measured", "Méthode de mesure");

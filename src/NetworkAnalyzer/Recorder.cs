@@ -245,6 +245,7 @@ public sealed class Recorder : IDisposable
             tasks.Add(Task.Run(() => Supervise("traffic", () => TrafficLoop(a?.Name, ct), ct)));
             if (a?.Kind == "wifi") tasks.Add(Task.Run(() => Supervise("wifi", () => WifiLoop(ct), ct)));
             else notes.Add("not_wifi");
+            tasks.Add(Task.Run(() => Supervise("auto-trace", () => AutoTraceLoop(ct), ct)));
             tasks.Add(Task.Run(async () =>
             {
                 try { await Task.Delay(TimeSpan.FromSeconds(PlannedS), ct); } catch (OperationCanceledException) { return; }
@@ -613,6 +614,56 @@ public sealed class Recorder : IDisposable
                 catch (OperationCanceledException) { }  // session stopped during the trace
             }));
             return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ automatic traceroute
+    /// <summary>Seconds of continuous degradation before a trace starts on its own, the least time between two, and how many a session may start.</summary>
+    public int AutoTraceHoldS { get; set; } = 5;
+    public double AutoTraceMinGapS { get; set; } = 120;
+    public int AutoTraceMax { get; set; } = 6;
+    public const int DegradedWindow = 6, BaselineMin = 20, BaselineMax = 120;
+
+    /// <summary>Is a target degraded right now? <paramref name="samples"/> are its measurements, oldest first. Degraded = at least half of the last
+    /// <see cref="DegradedWindow"/> probes lost, or their median latency above three times (and 60 ms over) the median of the up to
+    /// <see cref="BaselineMax"/> probes before them. Without enough history there is no baseline: only the loss rule applies.</summary>
+    public static bool IsDegraded(IReadOnlyList<Sample> samples)
+    {
+        if (samples.Count < DegradedWindow) return false;
+        var recent = samples.Skip(samples.Count - DegradedWindow).ToList();
+        if (recent.Count(s => !s.Ok) * 2 >= DegradedWindow) return true;
+        var baseline = samples.Take(samples.Count - DegradedWindow).Where(s => s.Ok && s.V.HasValue).Select(s => s.V!.Value).ToList();
+        var now = recent.Where(s => s.Ok && s.V.HasValue).Select(s => s.V!.Value).ToList();
+        if (baseline.Count < BaselineMin || now.Count < 4) return false;
+        double b = Stats.Median(baseline)!.Value, m = Stats.Median(now)!.Value;
+        return m > Math.Max(b * 3, b + 60);
+    }
+
+    /// <summary>A lag nobody signalled still gets its path: when a target stays degraded for <see cref="AutoTraceHoldS"/> seconds, the traceroute starts
+    /// on its own (marked "auto_lag", never "lag": the user's own marks stay the ones that date an incident). Not during a saturation test phase (the load
+    /// is the cause then), at most once per <see cref="AutoTraceMinGapS"/> and <see cref="AutoTraceMax"/> times a session.</summary>
+    async Task AutoTraceLoop(CancellationToken ct)
+    {
+        int degradedFor = 0, started = 0;
+        double last = double.NegativeInfinity;
+        while (!ct.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(Interval), ct);
+            List<string> bad = new(), hosts;
+            bool loadPhase;
+            lock (gate)
+            {
+                loadPhase = curPhase != null;
+                hosts = Targets.Where(t => t.Id is "cloudflare" or "custom").Select(t => t.Host).ToList();
+                foreach (var tg in Targets)
+                    if (live.TryGetValue($"ping:{tg.Id}", out var l) && IsDegraded(l.Skip(Math.Max(0, l.Count - (DegradedWindow + BaselineMax))).ToList())) bad.Add(tg.Id);
+            }
+            degradedFor = bad.Count > 0 && !loadPhase ? degradedFor + 1 : 0;
+            var now = Clock.Now();
+            if (degradedFor < AutoTraceHoldS || started >= AutoTraceMax || now - last < AutoTraceMinGapS || hosts.Count == 0) continue;
+            started++; last = now; degradedFor = 0;
+            MarkNow("auto_lag", string.Join(",", bad), null, ct);
+            TraceAsync(hosts);
         }
     }
 

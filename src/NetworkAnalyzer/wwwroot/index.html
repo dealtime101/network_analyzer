@@ -160,6 +160,12 @@ ul{margin:.2em 0 .5em 1.2em;padding:0}#toast{position:fixed;bottom:18px;left:50%
   <div class="card"><h2 data-i18n="hist.h"></h2><div style="overflow-x:auto"><table id="htab"></table></div>
     <div class="row" style="margin-top:8px"><button class="btn primary" id="cmp" data-i18n="hist.compare"></button><span class="small muted" data-i18n="hist.hint"></span></div>
     <div id="cmpres"></div></div>
+  <div class="card"><h2 data-i18n="tr.h"></h2>
+    <div class="row"><label for="tr_link" data-i18n="tr.link"></label><select id="tr_link"></select>
+      <label for="tr_view" data-i18n="tr.view"></label><select id="tr_view"><option value="inet_p95" data-i18n="tr.v.inet_p95"></option><option value="gw_p95" data-i18n="tr.v.gw_p95"></option><option value="inet_loss" data-i18n="tr.v.inet_loss"></option><option value="gw_loss" data-i18n="tr.v.gw_loss"></option></select></div>
+    <p class="small muted" id="tr_sum" aria-live="polite"></p>
+    <div style="overflow-x:auto"><table id="tr_grid"></table></div>
+    <p class="small muted" id="tr_note"></p></div>
 </section>
 
 <!-- ============ HELP ============ -->
@@ -238,7 +244,10 @@ en: {
  'r.analysis_h': 'Analysis', 'r.measures_from': 'Measured speeds taken from session #{0}: ↓ {1} Mbps, ↑ {2} Mbps.', 'r.no_test': 'No saturation test recorded: limits can only be compared with the advertised speed. Run the saturation test.',
  'r.nothing': 'Nothing to report for now (enter your configuration above).', 'r.proposals': 'Proposed changes (none is applied automatically)', 'r.why': 'Why:', 'r.rollback': 'Rollback:', 'r.protocol_h': 'Before/after protocol (evaluating a QoS setting)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'warning', 'sev.problem': 'problem',
- 'hist.h': 'Session history (local)', 'hist.compare': 'Compare A and B', 'hist.hint': 'A = "before" / Wi-Fi, B = "after" / Ethernet. Repeat each condition 2–3 times for a reliable verdict.', 'hist.running': 'running', 'hist.open': 'Open', 'hist.delete': 'Delete',
+ 'hist.h': 'Session history (local)',
+ 'tr.h': 'Trends by day and hour', 'tr.link': 'Connection', 'tr.link_all': 'All', 'tr.view': 'Show', 'tr.v.inet_p95': 'Internet latency (p95, ms)', 'tr.v.gw_p95': 'Gateway latency (p95, ms)', 'tr.v.inet_loss': 'Internet loss (%)', 'tr.v.gw_loss': 'Gateway loss (%)',
+ 'tr.sum': 'Grid over {0} finished session(s). Local clock hours.', 'tr.empty': 'No finished session for this choice.', 'tr.few': 'too few probes', 'tr.none': 'no data', 'tr.cell': '{0}, {1}:00 — {2} probes in {3} session-hour(s)',
+ 'tr.note': 'Each cell pools every session that covered that day and hour: loss = all probes together, latency = median of the hourly p95. A dot means fewer than {0} probes (not enough to judge), an empty cell no measurement. Highlighted = clearly above the grid median. Gateway high as well as Internet = local problem; Internet only = beyond the router. Saturation-test phases are left out.', 'hist.compare': 'Compare A and B', 'hist.hint': 'A = "before" / Wi-Fi, B = "after" / Ethernet. Repeat each condition 2–3 times for a reliable verdict.', 'hist.running': 'running', 'hist.open': 'Open', 'hist.delete': 'Delete',
  'tab.load_failed': 'This tab could not be loaded ({0}). What is shown may be empty or out of date.', 'tab.retry': 'Retry',
  'hist.rename': 'click to rename', 'hist.rename_aria': 'Rename session {0} (currently: {1})', 'hist.confirm_delete': 'Permanently delete session #{0}?', 'hist.rename_prompt': 'New label:', 'hist.th.date': 'Date', 'hist.th.label': 'Label', 'hist.th.link': 'Link', 'hist.th.duration': 'Duration', 'hist.th.incidents': 'Incidents',
  'hist.th.gw': 'Gateway p95', 'hist.th.inet': 'Internet p95', 'hist.th.loss': 'Loss %', 'hist.th.dup': 'Δ upload', 'hist.th.ddown': 'Δ download', 'hist.th.speed': '↓ / ↑ Mbps',
@@ -323,7 +332,10 @@ fr: {
  'r.analysis_h': 'Analyse', 'r.measures_from': 'Débits mesurés pris dans la session #{0} : ↓ {1} Mbps, ↑ {2} Mbps.', 'r.no_test': "Aucun test de saturation enregistré : les limites ne peuvent être comparées qu'au débit annoncé. Lancez le test de saturation.",
  'r.nothing': "Rien à signaler pour l'instant (saisissez votre configuration ci-dessus).", 'r.proposals': "Changements proposés (aucun n'est appliqué automatiquement)", 'r.why': 'Pourquoi :', 'r.rollback': 'Retour arrière :', 'r.protocol_h': 'Protocole avant/après (évaluer un réglage QoS)',
  'sev.ok': 'ok', 'sev.info': 'info', 'sev.warning': 'attention', 'sev.problem': 'problème',
- 'hist.h': 'Historique des sessions (local)', 'hist.compare': 'Comparer A et B', 'hist.hint': 'A = « avant » / Wi-Fi, B = « après » / Ethernet. Répétez 2–3 fois chaque condition pour un verdict fiable.', 'hist.running': 'en cours', 'hist.open': 'Ouvrir', 'hist.delete': 'Supprimer',
+ 'hist.h': 'Historique des sessions (local)',
+ 'tr.h': 'Tendances par jour et par heure', 'tr.link': 'Connexion', 'tr.link_all': 'Toutes', 'tr.view': 'Afficher', 'tr.v.inet_p95': 'Latence Internet (p95, ms)', 'tr.v.gw_p95': 'Latence passerelle (p95, ms)', 'tr.v.inet_loss': 'Perte Internet (%)', 'tr.v.gw_loss': 'Perte passerelle (%)',
+ 'tr.sum': 'Grille sur {0} session(s) terminée(s). Heures locales.', 'tr.empty': 'Aucune session terminée pour ce choix.', 'tr.few': 'trop peu de sondes', 'tr.none': 'aucune donnée', 'tr.cell': '{0}, {1} h — {2} sondes sur {3} heure(s) de session',
+ 'tr.note': "Chaque case regroupe toutes les sessions qui couvraient ce jour et cette heure : perte = toutes les sondes ensemble, latence = médiane des p95 horaires. Un point signifie moins de {0} sondes (insuffisant pour juger), une case vide aucune mesure. En évidence = nettement au-dessus de la médiane de la grille. Passerelle haute en même temps qu'Internet = problème local ; Internet seul = au-delà du routeur. Les phases du test de saturation sont exclues.", 'hist.compare': 'Comparer A et B', 'hist.hint': 'A = « avant » / Wi-Fi, B = « après » / Ethernet. Répétez 2–3 fois chaque condition pour un verdict fiable.', 'hist.running': 'en cours', 'hist.open': 'Ouvrir', 'hist.delete': 'Supprimer',
  'tab.load_failed': "Cet onglet n'a pas pu être chargé ({0}). Ce qui s'affiche peut être vide ou périmé.", 'tab.retry': 'Réessayer',
  'hist.rename': 'cliquer pour renommer', 'hist.rename_aria': 'Renommer la session {0} (actuellement : {1})', 'hist.confirm_delete': 'Supprimer définitivement la session #{0} ?', 'hist.rename_prompt': 'Nouveau libellé :', 'hist.th.date': 'Date', 'hist.th.label': 'Libellé', 'hist.th.link': 'Liaison', 'hist.th.duration': 'Durée', 'hist.th.incidents': 'Incidents',
  'hist.th.gw': 'Passerelle p95', 'hist.th.inet': 'Internet p95', 'hist.th.loss': 'Perte %', 'hist.th.dup': 'Δ envoi', 'hist.th.ddown': 'Δ téléch.', 'hist.th.speed': '↓ / ↑ Mbps',
@@ -707,6 +719,7 @@ $('#r_file').onchange = guard(async () => {
 // ---------------------------------------------------------------- history
 let hsel = {a: new Set(), b: new Set()};
 async function loadHist() {
+  loadTrends().catch(e => toast('⚠ ' + e.message, 8000));
   const list = await api('/api/sessions');
   // a deleted session must not stay selected for the comparison (its id would still be sent to /api/compare)
   const alive = new Set(list.map(s => s.id));
@@ -727,6 +740,41 @@ async function loadHist() {
   $$('#htab [data-rm]').forEach(b => b.onclick = guard(async () => { if (confirm(t('hist.confirm_delete', b.dataset.rm))) { await api(`/api/session/${b.dataset.rm}/delete`, {}); await loadHist(); } }));
   $$('#htab [data-ren]').forEach(b => b.onclick = guard(async () => { const l = prompt(t('hist.rename_prompt'), b.textContent === '—' ? '' : b.textContent); if (l !== null) { await api(`/api/session/${b.dataset.ren}/label`, {label: l}); await loadHist(); } }));
 }
+// ---- trends: day-of-week × hour grid over every finished session
+let trData = null;
+async function loadTrends() {
+  const cur = $('#tr_link').value;
+  trData = await api('/api/trends' + (cur ? '?link=' + encodeURIComponent(cur) : ''));
+  $('#tr_link').innerHTML = `<option value="">${esc(t('tr.link_all'))}</option>` + trData.links.map(l => `<option value="${esc(l)}" ${l === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  drawTrends();
+}
+function drawTrends() {
+  const d = trData; if (!d) return;
+  const [side, what] = $('#tr_view').value.split('_'), key = what === 'loss' ? 'loss_pct' : 'p95', isLoss = what === 'loss';
+  $('#tr_sum').textContent = d.sessions ? t('tr.sum', d.sessions) : t('tr.empty');
+  $('#tr_note').textContent = t('tr.note', d.min_n);
+  const grid = new Map(d.cells.map(c => [c.dow * 24 + c.hour, c[side]]));
+  const vals = d.cells.map(c => c[side]).filter(s => s && s.enough && s[key] != null).map(s => s[key]).sort((a, b) => a - b);
+  const med = vals.length ? vals[Math.floor(vals.length / 2)] : null;
+  const days = [1, 2, 3, 4, 5, 6, 0];   // Monday first
+  const name = dow => new Date(2024, 0, 7 + dow).toLocaleDateString(loc(), {weekday: 'short'});   // 2024-01-07 is a Sunday
+  let h = '<tr><th></th>' + [...Array(24).keys()].map(x => `<th class="n">${x}</th>`).join('') + '</tr>';
+  for (const dow of days) {
+    h += `<tr><th scope="row">${esc(name(dow))}</th>`;
+    for (let hr = 0; hr < 24; hr++) {
+      const s = grid.get(dow * 24 + hr);
+      if (!s) { h += `<td class="n muted" title="${esc(t('tr.none'))}"></td>`; continue; }
+      const tip = esc(t('tr.cell', name(dow), hr, s.n, s.hours));
+      if (!s.enough || s[key] == null) { h += `<td class="n muted" title="${tip} — ${esc(t('tr.few'))}">·</td>`; continue; }
+      const v = s[key], hot = med != null && v > med * 1.5 && v > med + (isLoss ? 1 : 20);
+      h += `<td class="n ${hot ? 'sev-problem' : ''}" title="${tip}">${fmt(v, isLoss ? 1 : 0)}</td>`;
+    }
+    h += '</tr>';
+  }
+  $('#tr_grid').innerHTML = h;
+}
+$('#tr_link').onchange = guard(loadTrends);
+$('#tr_view').onchange = drawTrends;
 $('#cmp').onclick = guard(async () => {
   const r = await api('/api/compare', {a: [...hsel.a], b: [...hsel.b]});
   $('#cmpres').innerHTML = r.rows.length ? `<h3>${esc(t('cmp.res_h', r.n_b, r.n_a))}</h3><table><tr><th>${t('cmp.th.metric')}</th><th class="n">A</th><th class="n">B</th><th class="n">${t('cmp.th.gap')}</th><th class="n">${t('cmp.th.var')}</th><th>${t('cmp.th.verdict')}</th></tr>` +

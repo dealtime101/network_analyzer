@@ -181,6 +181,7 @@ public static class Api
                 return app.Estimate(b);
             }
             if (path == "/api/sessions") return app.Sessions();
+            if (path == "/api/trends") return app.Trends.Grid(app.Store, q.TryGetValue("link", out var tl) ? tl : null);
             if (path == "/api/router") return app.RouterView();
             var ms = ShotRx.Match(path);
             if (ms.Success)

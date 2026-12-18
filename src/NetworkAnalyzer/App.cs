@@ -72,6 +72,7 @@ public sealed class App
     }
 
     public SessionStore Store { get; }
+    public Trends Trends { get; } = new();
     public ConfigStore Config { get; }
     public Recorder Rec { get; }
     public LoadTest? Load { get; private set; }
@@ -311,7 +312,7 @@ public sealed class App
     public void DeleteOrLabel(int sid, string action, JsonObject body)
     {
         if (Rec.Running && Rec.Sid == sid) throw new ApiException(Loc.T("err.stop_first"), 409);
-        if (action == "delete") Store.Delete(sid);
+        if (action == "delete") { Store.Delete(sid); Trends.Forget(sid); }
         else
         {
             var h = Store.LoadHeader(sid) ?? throw new ApiException(Loc.T("err.session_not_found"), 404);

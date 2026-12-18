@@ -37,6 +37,23 @@ public class RobustnessTests
     }
 
     [Fact]
+    public async Task EveryAnswerForbidsFramingByAnotherSite()   // NET600.75
+    {
+        var (web, port) = await Api.StartAsync(new App(Tmp.Dir()), 0);
+        try
+        {
+            using var http = new HttpClient();
+            foreach (var path in new[] { "/", "/api/identity" })
+            {
+                var r = await http.GetAsync($"http://127.0.0.1:{port}{path}");
+                Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
+                Assert.Contains("frame-ancestors 'none'", r.Headers.GetValues("Content-Security-Policy").Single());
+            }
+        }
+        finally { await web.DisposeAsync(); }
+    }
+
+    [Fact]
     public void AnUnknownSimulatedEventKindIsRefused()   // NET600.119
     {
         Assert.Throws<ArgumentException>(() => Simulator.Make("healthy", 7, p => p.Events.Add(new("gw_los", 10, 20))));

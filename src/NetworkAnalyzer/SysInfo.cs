@@ -314,12 +314,15 @@ public static partial class SysInfo
 
     /// <summary>Current Wi-Fi details, or null when Windows does not expose them (no Wi-Fi, location permission refused…).</summary>
     public static async Task<WifiInfo?> ReadWifiAsync()
-        => OperatingSystem.IsWindows() ? ParseNetshInterfaces(await RunAsync("netsh", "wlan show interfaces", 10000)) : null;
+        => OperatingSystem.IsWindows() ? ParseNetshInterfaces(await RunAsync(Netsh, "wlan show interfaces", 10000)) : null;
+
+    /// <summary>netsh by its full path in System32: a bare name is searched first in the application's and the current folder, where a planted netsh.exe would run.</summary>
+    static string Netsh => Path.Combine(Environment.SystemDirectory, "netsh.exe");
 
     public static async Task<WifiNeighbors?> ReadNeighborsAsync(int? myChannel, string? myBssid = null)
     {
         if (!OperatingSystem.IsWindows()) return null;
-        var aps = ParseNetshNetworks(await RunAsync("netsh", "wlan show networks mode=bssid", 15000));
+        var aps = ParseNetshNetworks(await RunAsync(Netsh, "wlan show networks mode=bssid", 15000));
         return aps.Count > 0 ? NeighborsSummary(aps, myChannel, myBssid) : null;
     }
 }

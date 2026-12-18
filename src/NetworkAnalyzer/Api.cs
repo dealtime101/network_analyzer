@@ -82,6 +82,9 @@ public static class Api
         ctx.Response.ContentLength = bytes.Length;
         ctx.Response.Headers["Cache-Control"] = "no-store";
         ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        // no other site may frame this interface (click hijacking of "stop the session", "start the load test"): the page never frames itself either
+        ctx.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        ctx.Response.Headers["X-Frame-Options"] = "DENY";
         foreach (var (k, v) in extra ?? new()) ctx.Response.Headers[k] = v;
         await ctx.Response.Body.WriteAsync(bytes);
     }

@@ -87,8 +87,19 @@ public sealed class SessionStore
 
     public SessionHeader? LoadHeader(int id)
     {
-        try { return Json.From<SessionHeader>(File.ReadAllText(MetaPath(id))); }
-        catch (Exception e) when (e is IOException or JsonException) { return null; }
+        try { return Json.From<SessionHeader>(File.ReadAllText(MetaPath(id))) ?? Recovered(id); }   // "null" or an empty object-less file is as unreadable as a broken one
+        catch (Exception e) when (e is IOException or JsonException) { return Recovered(id); }
+    }
+
+    /// <summary>A header that cannot be read (killed during Create, damaged file) must not make the session vanish while its measurements are intact:
+    /// a stand-in is rebuilt from the journal's file times, labelled as such, so the session stays listed, openable and deletable. Null when there is no journal.</summary>
+    SessionHeader? Recovered(int id)
+    {
+        var lines = LinesPath(id);
+        if (!File.Exists(lines)) return null;
+        Console.Error.WriteLine($"[store] header of session {id} is unreadable: listed with a stand-in rebuilt from {lines}");
+        double Unix(DateTime utc) => new DateTimeOffset(utc, TimeSpan.Zero).ToUnixTimeMilliseconds() / 1000.0;
+        return new SessionHeader { Id = id, Started = Unix(File.GetCreationTimeUtc(lines)), Ended = Unix(File.GetLastWriteTimeUtc(lines)), Label = Loc.T("session.recovered") };
     }
 
     public List<SessionHeader> List()

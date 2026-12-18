@@ -265,10 +265,17 @@ public sealed class Recorder : IDisposable
             try { await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(8)); } catch (Exception) { }
             if (pending.Any(t => t.IsFaulted)) AddNote("task_failed");   // ...but it is not silent: the user is told a measurement stopped early
             try { await Task.WhenAll(traces).WaitAsync(TimeSpan.FromSeconds(3)); } catch (Exception) { }  // a failed trace must not keep the session from being finalised
+            bool headerFailed = false;
             lock (gate)
             {
-                if (hdr != null) { hdr.Ended = Clock.Now(); store.SaveHeader(hdr); }
+                if (hdr != null)
+                {
+                    hdr.Ended = Clock.Now();
+                    // a disk error here must not skip the writer's completion below: the queued measurements would be lost
+                    try { store.SaveHeader(hdr); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { headerFailed = true; }
+                }
             }
+            if (headerFailed) AddNote("header_save_failed");
             if (wr != null) await wr.CompleteAsync();
             if (wr?.Dropped > 0) AddNote("samples_dropped");   // the writer is gone by the next Status: keep what happened
         }

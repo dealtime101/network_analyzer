@@ -157,6 +157,7 @@ public sealed class LoadTest : IDisposable
     // -------------------------------------------------------------- execution
     async Task RunAsync()
     {
+        bool failed = false;
         try
         {
             foreach (var p in cfg.Phases)
@@ -170,8 +171,9 @@ public sealed class LoadTest : IDisposable
                 rec.EndPhase(extra);
                 extra.Name = p.Name;
                 lock (gate) results.Add(extra);
+                if (extra.Error != null) { failed = true; break; }  // every stream gave up: the next phases would fail the same way
             }
-            state = cancel.IsCancellationRequested ? "cancelled" : "done";
+            state = cancel.IsCancellationRequested ? "cancelled" : failed ? "error" : "done";
         }
         catch (Exception e)  // the test must never bring the application down
         {
@@ -216,9 +218,11 @@ public sealed class LoadTest : IDisposable
         var all = new List<double>();
         long lastN = 0;
         double lastT = 0;
+        var allDone = Task.WhenAll(workers);
         while (!Stopped(cap, bytes, ct))
         {
-            try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { break; }
+            // every stream gave up (5 failures each: refused requests, network down): nothing more will be measured, stop waiting for the deadline
+            try { var tick = Task.Delay(1000, ct); if (await Task.WhenAny(tick, allDone) == allDone) break; await tick; } catch (OperationCanceledException) { break; }
             double now = sw.Elapsed.TotalSeconds;
             long n = Interlocked.Read(ref bytes.N);
             double bps = (n - lastN) * 8 / Math.Max(1e-6, now - lastT);
@@ -227,6 +231,8 @@ public sealed class LoadTest : IDisposable
             all.Add(bps);
             if (now >= WarmupS) rates.Add(bps);
         }
+        // the workers ended before the deadline, the cap or a cancellation: they all gave up, so the phase measured a failure and not the line (read before the phase is cancelled below)
+        bool gaveUp = !Stopped(cap, bytes, ct) && allDone.IsCompleted;
         double elapsed = sw.Elapsed.TotalSeconds;  // read before waiting for the workers: their shutdown is not part of the phase
         long total = Interlocked.Read(ref bytes.N);
         // the last, partial interval: bytes moved since the previous sample (a stop, a cap or a deadline cut the wait short).
@@ -249,6 +255,7 @@ public sealed class LoadTest : IDisposable
             VolumeCapReached = total >= cap, Streams = cfg.Streams, RampOnly = rates.Count == 0 && all.Count > 0,
         };
         lock (gate) if (errors.Count > errs0) res.Errors = errors.Skip(errs0).Take(3).ToList();
+        if (gaveUp) res.Error = res.Errors?.LastOrDefault() ?? "all streams stopped";
         return res;
     }
 
@@ -288,6 +295,7 @@ public sealed class LoadTest : IDisposable
                     if (n < want) Interlocked.Add(ref bytes.N, n - want);  // a short read gives back what it did not use
                     if (n == 0) break;
                 }
+                fails = 0;  // a transfer went through: only consecutive failures give a stream up
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) when (e is HttpRequestException or IOException or System.Net.Sockets.SocketException)
@@ -344,6 +352,7 @@ public sealed class LoadTest : IDisposable
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}");  // a refused upload is a failure, as for the download
                 await resp.Content.ReadAsByteArrayAsync(ct);
+                fails = 0;
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) when (e is HttpRequestException or IOException or System.Net.Sockets.SocketException)

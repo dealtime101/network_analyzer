@@ -323,7 +323,8 @@ public sealed class App
             running = sessions.TryGetValue(r.Session, out var s) && s.Running,
             valid = sessions.TryGetValue(r.Session, out var s2) && s2.Metrics != null,
         }).ToList();
-        JsonArray Ids(string v) => new(runs.Where(r => r.variant == v && r.valid).Select(r => (JsonNode?)JsonValue.Create(r.session)).ToArray());
+        // doubles: App.Num reads a number node that was built here only as a double
+        JsonArray Ids(string v) => new(runs.Where(r => r.variant == v && r.valid).Select(r => (JsonNode?)JsonValue.Create((double)r.session)).ToArray());
         object? compare = runs.Any(r => r.variant == "a" && r.valid) && runs.Any(r => r.variant == "b" && r.valid) ? Compare(new JsonObject { ["a"] = Ids("a"), ["b"] = Ids("b") }) : null;
         var next = e.Next();
         var activeKind = GetEnv().Active?.Kind;

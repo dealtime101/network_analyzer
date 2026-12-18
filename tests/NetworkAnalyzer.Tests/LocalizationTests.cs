@@ -20,7 +20,9 @@ public class LocalizationTests
             var (en, fr) = Loc.Raw(k);
             Assert.False(string.IsNullOrWhiteSpace(en), $"{k}: English missing");
             Assert.False(string.IsNullOrWhiteSpace(fr), $"{k}: French missing");
-            Assert.Equal(Placeholder.Matches(en).Select(m => m.Value).OrderBy(x => x), Placeholder.Matches(fr).Select(m => m.Value).OrderBy(x => x));
+            var pen = Placeholder.Matches(en).Select(m => m.Value).OrderBy(x => x).ToList();
+            var pfr = Placeholder.Matches(fr).Select(m => m.Value).OrderBy(x => x).ToList();
+            Assert.True(pen.SequenceEqual(pfr), $"{k}: parameters differ, EN [{string.Join(", ", pen)}] vs FR [{string.Join(", ", pfr)}]");
         }
     }
 

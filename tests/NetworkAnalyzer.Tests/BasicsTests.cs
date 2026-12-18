@@ -155,7 +155,9 @@ public class TcpProbeTests
         Assert.True((await Probes.TcpAsync("127.0.0.1", port, 2000, (_, _) => throw new InvalidOperationException("must not resolve an address"))).Ok);
         var r = await Probes.TcpAsync("nowhere.example.net", port, 2000, (_, _) => Task.FromResult<IPAddress?>(null));
         Assert.False(r.Ok);
-        Assert.Equal("unreachable", r.Info);
+        Assert.Equal("name_not_found", r.Info);   // NET600.72: a failed resolution is a DNS problem, not an unreachable host
+        var thrown = await Probes.TcpAsync("nowhere.example.net", port, 2000, (_, _) => throw new SocketException((int)SocketError.HostNotFound));
+        Assert.Equal("name_not_found", thrown.Info);
     }
 }
 

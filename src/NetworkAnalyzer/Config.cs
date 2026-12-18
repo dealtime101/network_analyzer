@@ -44,7 +44,12 @@ public sealed class RouterConfig
     /// then never meets a type or an SQM answer it was not written for. Empty/null stay as they are.</summary>
     public void Normalize()
     {
-        if (!RouterQos.QosTypes.Contains(QosType)) QosType = "unknown";
+        // an explicit null in a hand-edited file replaces the initial value, whatever the declared type says
+        PriorityDevices ??= new();
+        BandwidthRules ??= new();
+        Screenshots ??= new();
+        if (string.IsNullOrEmpty(Unit)) Unit = "Mbps";
+        if (QosType is null || !RouterQos.QosTypes.Contains(QosType)) QosType = "unknown";
         if (!string.IsNullOrEmpty(SqmAvailable) && !SqmValues.Contains(SqmAvailable)) SqmAvailable = "unknown";
     }
 }

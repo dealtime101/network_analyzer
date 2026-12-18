@@ -135,6 +135,8 @@ public static class Probes
         var flags = BinaryPrimitives.ReadUInt16BigEndian(data[2..]);
         if (id != qid || (flags & 0x8000) == 0 || ((flags >> 11) & 0xF) != 0) return null;
         int qd = BinaryPrimitives.ReadUInt16BigEndian(data[4..]), an = BinaryPrimitives.ReadUInt16BigEndian(data[6..]);
+        // FORMERR / REFUSED / NOTIMP often come as the bare header (no question section): the id matches and the error is precise, so it is the answer
+        if (qd == 0 && (flags & 0x0F) != 0 && an == 0) return (flags & 0x0F, 0, (flags & 0x0200) != 0);
         int pos = 12;
         if (query.Length > 12)
         {

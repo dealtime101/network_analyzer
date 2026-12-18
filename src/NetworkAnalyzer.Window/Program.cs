@@ -57,6 +57,12 @@ static class Program
     {
         // Only web links: never hand an arbitrary scheme (file:, ms-*:) to the shell.
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)   // no browser associated, or a policy blocks it: an event handler must not crash a measurement
+            {
+                MessageBox.Show($"No browser could be opened for this link:\n{ex.Message}\n\nOpen it yourself:\n{u.AbsoluteUri}", "Network Analyzer");
+            }
+        }
     }
 }

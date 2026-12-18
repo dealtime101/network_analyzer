@@ -10,6 +10,15 @@ public class LocalizationTests
 {
     static readonly Regex Placeholder = new(@"\{(\d+)\}");
 
+    /// <summary>The repository root, found by walking up to NetworkAnalyzer.slnx: no assumption about how deep the build output is.</summary>
+    static string RepoRoot()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "NetworkAnalyzer.slnx"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        return dir!;
+    }
+
     [Fact]
     public void EveryKeyExistsInBothLanguagesWithTheSamePlaceholders()
     {
@@ -36,7 +45,7 @@ public class LocalizationTests
         Assert.True(v.Count(x => x <= p95) >= 0.95 * v.Count);
         Assert.Contains("at least 95% of the replies are at most this value", Loc.Raw("def.p95").En);
         Assert.Contains("au moins 95 % des réponses sont au plus égales à cette valeur", Loc.Raw("def.p95").Fr);
-        var html = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "NetworkAnalyzer", "wwwroot", "index.html"));
+        var html = File.ReadAllText(Path.Combine(RepoRoot(), "src", "NetworkAnalyzer", "wwwroot", "index.html"));
         Assert.DoesNotContain("are faster", html);
         Assert.DoesNotContain("sont plus rapides", html);
     }
@@ -69,9 +78,7 @@ public class LocalizationTests
     [Fact]
     public void EveryTranslationKeyWrittenInTheSourceIsRegistered()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "NetworkAnalyzer.slnx"))) dir = Path.GetDirectoryName(dir);
-        Assert.NotNull(dir);
+        var dir = RepoRoot();
         var literal = new Regex("""\b(?:Loc\.)?(?:T|In)\((?:"[a-z]{2}",\s*)?"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"[,)]""");
         var registered = new HashSet<string>(Loc.Keys);
         var unknown = new List<string>();

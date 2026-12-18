@@ -63,7 +63,8 @@ public static class Api
                 foreach (var host in new[] { "127.0.0.1", "localhost", "[::1]" }) allowed.Add($"{host}:{bound}");
                 return (web, bound);
             }
-            catch (IOException e) { last = e; await web.DisposeAsync(); }
+            // "address in use" is an IOException; a port the system forbids (excluded range, privileged port) is a SocketException: both mean "try the next one"
+            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException) { last = e; await web.DisposeAsync(); }
         }
         throw new InvalidOperationException(Loc.T("err.no_free_port", port.ToString(), (port + tries - 1).ToString()), last);
     }

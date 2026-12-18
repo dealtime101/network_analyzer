@@ -68,7 +68,7 @@ public sealed class SessionStore
             int last = 0;
             try { if (!int.TryParse(File.ReadAllText(counter).Trim(), out last)) last = 0; } catch (IOException) { }
             int id = Math.Max(last, Directory.EnumerateFiles(dir, "*.meta.json").Select(f => int.TryParse(Path.GetFileName(f).Split('.')[0], out var n) ? n : 0).DefaultIfEmpty(0).Max()) + 1;
-            while (true)  // reserve it atomically: another process on the same folder cannot get the same number
+            for (int attempt = 0; ; attempt++)  // reserve it atomically: another process on the same folder cannot get the same number
             {
                 try
                 {
@@ -78,7 +78,9 @@ public sealed class SessionStore
                     catch (IOException) { File.Delete(LinesPath(id)); throw; }   // we created the empty lines file just now: give it back
                     break;
                 }
-                catch (IOException) { id++; }
+                // only a collision (one of the two files exists) means "take the next number"; any other I/O error (folder gone, disk refusing) is the real
+                // problem and comes out, instead of spinning forever with the lock held. A bounded number of tries covers a busy folder shared with another process.
+                catch (IOException) when (attempt < 1000 && (File.Exists(LinesPath(id)) || File.Exists(MetaPath(id)))) { id++; }
             }
             h.Id = id;
             File.WriteAllText(counter, id.ToString(CultureInfo.InvariantCulture));

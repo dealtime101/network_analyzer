@@ -74,6 +74,12 @@ public static class Simulator
     {
         var p = Scenario(scn);
         tweak?.Invoke(p);
+        // a typo in an event kind (or an inet_one aimed at no known target) would give a healthy session and a test that passes for the wrong reason
+        foreach (var ev in p.Events)
+        {
+            if (ev.Kind is not ("gw_loss" or "inet_all" or "inet_one" or "custom_only" or "bg_traffic")) throw new ArgumentException($"unknown simulated event kind '{ev.Kind}'");
+            if (ev.Kind == "inet_one" && !Targets.Any(t => t.Id == ev.Opt)) throw new ArgumentException($"inet_one aims at an unknown target '{ev.Opt}'");
+        }
         var r = new Random(seed);
         double Gauss(double sd) { double u1 = 1 - r.NextDouble(), u2 = r.NextDouble(); return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2) * sd; }
         double Choice(params double[] v) => v[r.Next(v.Length)];

@@ -295,9 +295,13 @@ public static partial class SysInfo
             p = Process.Start(psi);
             if (p is null) return "";
             using var cts = new CancellationTokenSource(timeoutMs);
-            var outp = await p.StandardOutput.ReadToEndAsync(cts.Token);
+            // both streams are read at once: an unread stderr pipe fills up and blocks the command until the timeout
+            var outTask = p.StandardOutput.ReadToEndAsync(cts.Token);
+            var errTask = p.StandardError.ReadToEndAsync(cts.Token);
+            await Task.WhenAll(outTask, errTask);
             await p.WaitForExitAsync(cts.Token);
-            return outp;
+            if (p.ExitCode != 0) Console.Error.WriteLine($"[sysinfo] '{exe} {args}' exited with {p.ExitCode}: {(await errTask).Trim()}");   // the cause of a failure is not lost
+            return await outTask;
         }
         catch (Exception e) when (e is OperationCanceledException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {

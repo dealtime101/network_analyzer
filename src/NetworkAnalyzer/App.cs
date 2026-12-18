@@ -384,7 +384,15 @@ public sealed class App
                     try { Recorder.ParseCustom(v); } catch (ArgumentException e) { throw new ApiException(e.Message); }
                     c.CustomTarget = v;
                 }
-                else c.GatewayOverride = v;
+                else
+                {
+                    if (v.Length > 0)
+                    {
+                        try { Probes.ValidateHost(v); }   // err.invalid_host for an address that cannot be a host, as for the custom target above
+                        catch (ArgumentException e) { throw new ApiException(e.Message); }
+                    }
+                    c.GatewayOverride = v;
+                }
             }
             foreach (var k in PlanKeys)
             {

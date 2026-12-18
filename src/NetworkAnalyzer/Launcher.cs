@@ -20,7 +20,8 @@ public static class Launcher
                 && a.ValueKind == System.Text.Json.JsonValueKind.String
                 && a.GetString() == "NetworkAnalyzer";
         }
-        catch (System.Text.Json.JsonException) { return false; }
+        // an invalid \u escape (a lone surrogate) fails in GetString() with InvalidOperationException, not JsonException
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { return false; }
     }
 
     /// <summary>Waits for the host's own shutdown (Ctrl+C, SIGTERM, which Windows also raises when the console window is closed), then closes the running

@@ -514,7 +514,12 @@ public sealed class Recorder : IDisposable
                 }
             }
             var first = Read();
-            if (first is null) { AddNote("no_iface"); return; }
+            if (first is null)
+            {
+                // adapter resetting or absent at the start: say so once, then keep trying; the first reading obtained is the reference
+                AddNote("no_iface");
+                while (first is null) { await Task.Delay(TrafficPollMs, ct); first = Read(); }
+            }
             var prev = first.Value;
             double pt = Clock.Now();
             while (!ct.IsCancellationRequested)

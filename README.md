@@ -24,7 +24,7 @@ Data: `%LOCALAPPDATA%\NetworkAnalyzer` (one session = `sessions\<n>.meta.json` +
 ## Protocol to capture a lag episode
 
 1. **Monitoring** tab: start 30 minutes, with the game server as the custom destination (`host` or `host:port`).
-2. At the first sign of lag, click **"I'm lagging now"** (a traceroute starts in the background).
+2. At the first sign of lag, click **"I'm lagging now"** (a traceroute starts in the background). In the desktop window (`NetworkAnalyzerWindow.exe`) you can instead press the global shortcut **Ctrl+Alt+L** from inside the game, with no Alt+Tab: a short sound confirms it. The shortcut can be changed or cleared in the Router tab (applied when the window next starts); if another program already uses it, the window says so.
 3. Afterwards: **Diagnosis** tab (hypotheses, evidence, limits, next test), then the **HTML report** / CSV / JSON.
 4. Outside lag periods: **Saturation test** over Wi-Fi then over Ethernet (2–3 repetitions, different labels), then **History › Compare**.
 

@@ -394,6 +394,14 @@ public sealed class App
                     c.GatewayOverride = v;
                 }
             }
+            if (body.ContainsKey("mark_hotkey"))
+            {
+                var raw = body["mark_hotkey"];
+                if (raw is not null && !(raw is JsonValue hv && hv.TryGetValue<string>(out _))) throw new ApiException(Loc.T("err.invalid_hotkey", raw.ToJsonString()));
+                var text = (raw?.GetValue<string>() ?? "").Trim();
+                if (text.Length == 0) c.MarkHotkey = "";   // switched off
+                else c.MarkHotkey = Hotkey.Normalize(text) ?? throw new ApiException(Loc.T("err.invalid_hotkey", text));
+            }
             foreach (var k in PlanKeys)
             {
                 if (!body.ContainsKey(k)) continue;

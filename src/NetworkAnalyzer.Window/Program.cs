@@ -20,8 +20,25 @@ static class Program
             return 1;
         }
         var view = new WebView2 { Dock = DockStyle.Fill };
-        var form = new Form { Text = $"Network Analyzer {AppVersion.Display}", Width = Math.Min(1280, Screen.PrimaryScreen!.WorkingArea.Width), Height = Math.Min(860, Screen.PrimaryScreen!.WorkingArea.Height), StartPosition = FormStartPosition.CenterScreen };
+        var form = new HotkeyForm { Text = $"Network Analyzer {AppVersion.Display}", Width = Math.Min(1280, Screen.PrimaryScreen!.WorkingArea.Width), Height = Math.Min(860, Screen.PrimaryScreen!.WorkingArea.Height), StartPosition = FormStartPosition.CenterScreen };
         form.Controls.Add(view);
+        // The shortcut marks a lag whatever application has the focus (a game in full screen): no Alt+Tab, the traceroute starts during the problem.
+        form.OnHotkey = () =>
+        {
+            System.Media.SystemSounds.Asterisk.Play();   // brief confirmation: the user is looking at a game, not at this window
+            _ = Task.Run(() =>
+            {
+                try { app.Mark("hotkey"); }
+                catch (Exception e) { Console.Error.WriteLine($"[hotkey] the lag mark failed: {e.Message}"); System.Media.SystemSounds.Hand.Play(); }
+            });
+        };
+        form.HandleCreated += (_, _) =>
+        {
+            var wanted = app.Config.Load().MarkHotkey;
+            if (string.IsNullOrWhiteSpace(wanted)) return;   // switched off in the settings
+            if (!form.RegisterHotkey(wanted))
+                MessageBox.Show($"The shortcut {wanted} could not be registered: it is invalid or another program already uses it.\n\nChoose another one in the settings (Router tab), or clear the field to switch the shortcut off.", "Network Analyzer");
+        };
         form.Load += async (_, _) =>
         {
             try
@@ -51,6 +68,35 @@ static class Program
         catch (Exception e) { MessageBox.Show($"Closing the running session failed: {e.Message}", "Network Analyzer"); }
         web.DisposeAsync().AsTask().GetAwaiter().GetResult();
         return 0;
+    }
+
+    /// <summary>The main window, which also owns the global shortcut: RegisterHotKey delivers WM_HOTKEY to the window that registered it.</summary>
+    sealed class HotkeyForm : Form
+    {
+        const int WmHotkey = 0x0312, Id = 0x4E41, NoRepeat = 0x4000;   // MOD_NOREPEAT: holding the keys down marks once
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        bool registered;
+        public Action? OnHotkey { get; set; }
+
+        /// <summary>False when the text is not a valid shortcut or another program already holds it.</summary>
+        public bool RegisterHotkey(string text)
+        {
+            if (!Hotkey.TryParse(text, out var modifiers, out var vk)) return false;
+            return registered = RegisterHotKey(Handle, Id, modifiers | NoRepeat, vk);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WmHotkey && m.WParam.ToInt32() == Id) OnHotkey?.Invoke();
+            else base.WndProc(ref m);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            if (registered) { UnregisterHotKey(Handle, Id); registered = false; }
+            base.OnHandleDestroyed(e);
+        }
     }
 
     static void OpenExternal(string url)

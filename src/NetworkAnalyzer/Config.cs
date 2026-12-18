@@ -62,6 +62,9 @@ public sealed class AppConfig
     public double? PlanDownMbps { get; set; }
     public double? PlanUpMbps { get; set; }
     public RouterConfig? Router { get; set; }
+    /// <summary>The global shortcut that marks a lag from the windowed version, whatever application has the focus (see <see cref="Hotkey"/>).
+    /// Empty = no shortcut. Read when the window starts.</summary>
+    public string MarkHotkey { get; set; } = Hotkey.Default;
 }
 
 /// <summary>Write-then-rename that survives a power cut: the data is forced to disk BEFORE the rename makes it the real file,

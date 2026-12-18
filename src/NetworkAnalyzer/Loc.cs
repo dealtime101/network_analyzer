@@ -107,7 +107,8 @@ public static partial class Loc
         Add("err.shot_not_deleted", "The screenshot could not be deleted (file in use?): it is still on disk and still listed. Close what uses it and try again.", "La capture n'a pas pu être supprimée (fichier utilisé ?) : elle est toujours sur le disque et dans la liste. Fermez ce qui l'utilise et réessayez.");
         Add("err.internal","Internal error: the request failed. The details are in the application's error log.", "Erreur interne : la requête a échoué. Le détail figure dans le journal d'erreurs de l'application.");
         Add("err.invalid_number", "Invalid number.", "Nombre invalide.");
-        Add("err.invalid_host", "Invalid address: '{0}'", "Adresse invalide : '{0}'");
+        Add("err.invalid_hotkey", "Invalid shortcut: '{0}'. Use at least one of Ctrl, Alt, Shift or Win plus one key (A-Z, 0-9, F1-F24), for example Ctrl+Alt+L.", "Raccourci invalide : '{0}'. Utilisez au moins une des touches Ctrl, Alt, Maj (Shift) ou Win avec une touche (A-Z, 0-9, F1-F24), par exemple Ctrl+Alt+L.");
+        Add("err.invalid_host","Invalid address: '{0}'", "Adresse invalide : '{0}'");
         Add("err.invalid_port", "Invalid port: '{0}'", "Port invalide : '{0}'");
         Add("err.invalid_loadtest", "Invalid test parameter.", "Paramètre de test invalide.");
         Add("err.invalid_server_url", "Invalid test server address.", "Adresse de serveur de test invalide.");

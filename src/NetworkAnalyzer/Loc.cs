@@ -116,7 +116,13 @@ public static partial class Loc
         Add("err.config_unreadable", "The settings file exists but cannot be read, so nothing was saved over it. Fix its permissions or move it away, then try again.", "Le fichier de réglages existe mais ne peut pas être lu : rien n'a été enregistré par-dessus. Corrigez ses droits ou déplacez-le, puis réessayez.");
         Add("err.test_running", "A test is already running.", "Un test est déjà en cours.");
         Add("err.session_too_short", "The running monitoring ends before the test is over ({0} s): restart it with more minutes.", "La surveillance en cours se termine avant la fin du test ({0} s) : relancez-la avec plus de minutes.");
-        Add("err.invalid_ids", "Give between 1 and 10 session numbers.", "Indiquez entre 1 et 10 numéros de session.");
+        Add("err.invalid_experiment", "Give a name (60 characters at most), two different variant names (30 at most) and 2 to 5 repetitions.", "Indiquez un nom (60 caractères au plus), deux noms de variante différents (30 au plus) et 2 à 5 répétitions.");
+        Add("err.too_many_experiments", "At most {0} experiments are kept: delete one first.", "{0} expériences au plus sont conservées : supprimez-en une d'abord.");
+        Add("err.experiment_not_found", "Experiment not found.", "Expérience introuvable.");
+        Add("err.experiment_complete", "Every step of this experiment has been started.", "Toutes les étapes de cette expérience ont été lancées.");
+        Add("err.step_done", "This step is already recorded.", "Cette étape est déjà enregistrée.");
+        Add("err.exp_link", "The active connection is \"{0}\" but this step needs \"{1}\". Switch connection (and wait a few seconds), then start again.", "La connexion active est « {0} » mais cette étape demande « {1} ». Changez de connexion (et patientez quelques secondes), puis relancez.");
+        Add("err.invalid_ids","Give between 1 and 10 session numbers.", "Indiquez entre 1 et 10 numéros de session.");
         Add("err.session_not_found","Session not found.", "Session introuvable.");
         Add("err.not_found", "Not found.", "Introuvable.");
         Add("err.forbidden_host", "Host refused.", "Hôte refusé.");

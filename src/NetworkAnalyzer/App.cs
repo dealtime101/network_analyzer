@@ -86,7 +86,10 @@ public sealed class App
         Config = new ConfigStore(Store.DataDir);
         Rec = new Recorder(Store);
         Continuous = new ContinuousMonitor(this);
+        Experiments = new ExperimentStore(Store.DataDir);
     }
+
+    public ExperimentStore Experiments { get; }
 
     public ContinuousMonitor Continuous { get; }
 
@@ -294,6 +297,54 @@ public sealed class App
             }
         }
         return new { config = cfg.Router, analysis = RouterQos.Analysis(cfg.Router, meas, cfg, worst), measures_from_session = sid, measured = new { down = meas.Down, up = meas.Up }, qos_types = RouterQos.QosTypes };
+    }
+
+    // ------------------------------------------------------------------ guided experiments (Wi-Fi vs Ethernet, QoS off vs on)
+    public Experiment CreateExperiment(JsonObject body)
+    {
+        string Text(string k, int max) { var s = (Str(body, k) ?? "").Trim(); if (s.Length == 0 || s.Length > max) throw new ApiException(Loc.T("err.invalid_experiment")); return s; }
+        string Link(string k) { var s = Str(body, k) ?? "auto"; if (s is not ("auto" or "wifi" or "ethernet")) throw new ApiException(Loc.T("err.invalid_link")); return s; }
+        var reps = Num(body["reps"]) ?? 3;
+        if (reps != Math.Floor(reps) || reps < 2 || reps > 5) throw new ApiException(Loc.T("err.invalid_experiment"));
+        var e = new Experiment { Name = Text("name", 60), Reps = (int)reps, A = new() { Label = Text("a_label", 30), Link = Link("a_link") }, B = new() { Label = Text("b_label", 30), Link = Link("b_link") } };
+        if (string.Equals(e.A.Label, e.B.Label, StringComparison.OrdinalIgnoreCase)) throw new ApiException(Loc.T("err.invalid_experiment"));
+        return Experiments.Create(e);
+    }
+
+    /// <summary>Where the experiment stands: the next step with the connection it needs, the connection that is active now, the data the step will use,
+    /// and, once both variants have at least one finished test, their comparison (median gap and spread between repetitions, as in the history).</summary>
+    public object ExperimentState(int id)
+    {
+        var e = Experiments.Get(id) ?? throw new ApiException(Loc.T("err.experiment_not_found"), 404);
+        var sessions = Sessions().ToDictionary(s => s.Id);
+        var runs = e.Runs.OrderBy(r => r.Rep).ThenBy(r => r.Variant).Select(r => new
+        {
+            variant = r.Variant, rep = r.Rep, session = r.Session,
+            running = sessions.TryGetValue(r.Session, out var s) && s.Running,
+            valid = sessions.TryGetValue(r.Session, out var s2) && s2.Metrics != null,
+        }).ToList();
+        JsonArray Ids(string v) => new(runs.Where(r => r.variant == v && r.valid).Select(r => (JsonNode?)JsonValue.Create(r.session)).ToArray());
+        object? compare = runs.Any(r => r.variant == "a" && r.valid) && runs.Any(r => r.variant == "b" && r.valid) ? Compare(new JsonObject { ["a"] = Ids("a"), ["b"] = Ids("b") }) : null;
+        var next = e.Next();
+        var activeKind = GetEnv().Active?.Kind;
+        object? step = next is { } n ? new { variant = n.Variant, rep = n.Rep, label = e.Variant(n.Variant).Label, link = e.Variant(n.Variant).Link, link_ok = e.Variant(n.Variant).Link == "auto" || e.Variant(n.Variant).Link == activeKind } : null;
+        return new { experiment = e, runs, step, active_link = activeKind, busy = Rec.Running, estimate = Estimate(new JsonObject()), compare };
+    }
+
+    public object StartExperimentStep(JsonObject body)
+    {
+        var e = Experiments.Get((int)(Num(body["id"]) ?? -1)) ?? throw new ApiException(Loc.T("err.experiment_not_found"), 404);
+        var (variant, rep) = e.Next() ?? throw new ApiException(Loc.T("err.experiment_complete"), 409);
+        var v = e.Variant(variant);
+        if (Rec.Running) throw new ApiException(Loc.T("err.running"), 409);
+        if (v.Link != "auto")
+        {
+            var kind = GetEnv(refresh: true).Active?.Kind;
+            if (kind != v.Link) throw new ApiException(Loc.T("err.exp_link", kind ?? "?", v.Link), 409);   // the test would be filed under the wrong variant
+        }
+        var est = StartLoadtest(new JsonObject { ["confirm"] = body["confirm"]?.DeepClone(), ["link"] = v.Link, ["label"] = $"{e.Name} — {v.Label} #{rep}" });
+        Experiments.AddRun(e.Id, variant, rep, Rec.Sid!.Value);
+        return new { estimate = est, variant, rep };
     }
 
     public object Compare(JsonObject body)

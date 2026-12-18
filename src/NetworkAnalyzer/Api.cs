@@ -191,6 +191,8 @@ public static class Api
                 if (q.GetValueOrDefault("anon") == "1") ev = Report.AnonBanner(Anonymizer.For(list.Select(x => x.Data), app.Config.Load()).Apply(ev));
                 return new Raw(Encoding.UTF8.GetBytes(ev), "text/html; charset=utf-8", new() { ["Content-Disposition"] = "inline; filename=\"evidence.html\"" });
             }
+            if (path == "/api/experiments") return app.Experiments.List();
+            if (path == "/api/experiment") return app.ExperimentState(int.TryParse(q.GetValueOrDefault("id"), out var xid) ? xid : -1);
             if (path == "/api/trends") return app.Trends.Grid(app.Store, q.TryGetValue("link", out var tl) ? tl : null);
             if (path == "/api/router") return app.RouterView();
             var ms = ShotRx.Match(path);
@@ -242,6 +244,9 @@ public static class Api
             case "/api/session/start":
                 await app.Continuous.YieldToManualAsync();   // a continuous segment would hold the recorder: it stops, the user's own session takes over
                 return new { sid = app.StartSession(body) };
+            case "/api/experiment/create": return app.CreateExperiment(body);
+            case "/api/experiment/start": return app.StartExperimentStep(body);
+            case "/api/experiment/delete": app.Experiments.Delete((int)(App.Num(body["id"]) ?? -1)); return new { ok = true };
             case "/api/session/stop": return new { sid = await app.StopSessionAsync() };
             case "/api/mark": return app.Mark(body["note"] is JsonValue nv && nv.TryGetValue<string>(out var note) ? note : null);
             case "/api/loadtest/start": return new { estimate = app.StartLoadtest(body) };

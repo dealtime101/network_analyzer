@@ -213,11 +213,7 @@ public sealed class CompareRow
     public string VerdictText { get; set; } = "";
 }
 
-/// <summary>
-/// Diagnosis engine: measurements → ranked hypotheses, each with evidence, counter-evidence, limits and a next useful test.
-/// A conclusion is always a HYPOTHESIS ("compatible with…"), never a confirmed cause. The confidence level (low / medium /
-/// high) comes from a score accumulating weighted clues; the thresholds are gathered in <see cref="Th"/> for review.
-/// </summary>
+/// <summary>Thresholds of the diagnosis engine (<see cref="Diagnose"/>), gathered here for review: loss, latency, jitter, traffic and scoring limits.</summary>
 public static class Th
 {
     public const double GwLossPct = 1.0, GwP95Ms = 30.0, GwMaxMs = 150.0, GwJitterMs = 8.0, GwCleanP95Ms = 15.0;
@@ -283,6 +279,11 @@ public sealed class Ctx
     public List<Sample> Series(string name) => Stats.Outside(D.S(name), Excl);
 }
 
+/// <summary>
+/// Diagnosis engine: measurements → ranked hypotheses, each with evidence, counter-evidence, limits and a next useful test.
+/// A conclusion is always a HYPOTHESIS ("compatible with…"), never a confirmed cause. The confidence level (low / medium /
+/// high) comes from a score accumulating weighted clues; the thresholds are gathered in <see cref="Th"/> for review.
+/// </summary>
 public static partial class Diagnose
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

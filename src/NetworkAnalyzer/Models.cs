@@ -15,7 +15,8 @@ public sealed class Target
     public int Family { get; set; }
     public int? TcpPort { get; set; }
 
-    /// <summary>Display name, derived from id/role/host in the current language (never stored: the setter does not exist).</summary>
+    /// <summary>Display name, derived from id/host in the current language. Json.Options emits it (the API shows it); Json.Storage leaves it out,
+    /// so write files with Json.Storage only: a stored label would freeze one language.</summary>
     public string Label => Id switch
     {
         "gateway" => Loc.T(Family == 6 ? "target.gateway6" : "target.gateway"),

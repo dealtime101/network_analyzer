@@ -77,7 +77,8 @@ public static partial class Loc
     public static IEnumerable<string> Keys => table.Keys;
     public static (string En, string Fr) Raw(string key) => table[key];
 
-    /// <summary>Every key under a prefix, in registration order of the numeric suffix (for lists such as the protocol steps).</summary>
+    /// <summary>The keys "prefix.1" … "prefix.count" (for lists such as the protocol steps). Only those: a step added to the table
+    /// does not show up until the caller's <paramref name="count"/> is raised, and nothing signals the omission.</summary>
     public static List<string> List(string prefix, int count) => Enumerable.Range(1, count).Select(i => T($"{prefix}.{i}")).ToList();
 
     static void RegisterCore()

@@ -722,7 +722,7 @@ public static partial class Diagnose
             bool Sat(string d, double? med) => cap[d] is > 0 && med != null && med >= Th.SatRatio * cap[d]!.Value;
             if (Sat("down", f.NetDownMed) || Sat("up", f.NetUpMed)) nSat++;
         }
-        string CapTxt(string d) => cap[d] is { } v ? G(v) : "?";
+        string CapTxt(string d) => cap[d] is { } v ? v.ToString("0.#", Loc.Fmt) : "?";  // a measured capacity is not precise to 6 decimals
         int pct = (int)(Th.SatRatio * 100);
         if (nSat > 0)
         {

@@ -102,7 +102,7 @@ public static class Report
         for (int i = 0; i <= 6; i++)
         {
             double t = t0 + span * i / 6;
-            o.Append($"<text x=\"{N1(X(t))}\" y=\"{H - 4}\" font-size=\"9\" text-anchor=\"middle\" fill=\"#666\">{Ts(t, "HH:mm")}</text>");
+            o.Append($"<text x=\"{N1(X(t))}\" y=\"{H - 4}\" font-size=\"9\" text-anchor=\"middle\" fill=\"#666\">{Ts(t, span < 600 ? "HH:mm:ss" : "HH:mm")}</text>");  // short session: ticks are seconds apart, minutes would repeat
         }
         foreach (var s in series)
         {

@@ -166,7 +166,7 @@ public class PageAccessibilityTests
         Assert.NotEmpty(load);
         // every time the list is read, selected ids that are no longer in it are dropped (whoever deleted them, wherever)
         Assert.Matches(@"for \(const g of \['a', 'b'\]\) for \(const id of \[\.\.\.hsel\[g\]\]\) if \(!alive\.has\(id\)\) hsel\[g\]\.delete\(id\);", load);
-        Assert.Contains("const alive = new Set(list.map(s => s.id))", load);
+        Assert.Contains("const alive = new Set(all.map(s => s.id))", load);   // the whole list, not the one filtered by profile: a hidden session keeps its selection
         Assert.True(load.IndexOf("hsel[g].delete", StringComparison.Ordinal) < load.IndexOf("$('#htab').innerHTML", StringComparison.Ordinal),
             "the selections must be cleaned before the rows are drawn from them");
     }

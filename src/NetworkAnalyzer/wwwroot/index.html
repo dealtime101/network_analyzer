@@ -683,8 +683,11 @@ $('#r_save').onclick = guard(async () => {
   const router = {model: $('#r_model').value, hw_version: $('#r_hw').value, firmware: $('#r_fw').value, qos_enabled: $('#r_qos').value === '' ? null : $('#r_qos').value === 'true', qos_type: $('#r_type').value,
     sqm_available: $('#r_sqm').value, limit_down: num('#r_ld'), limit_up: num('#r_lu'), unit: $('#r_unit').value, notes: $('#r_notes').value,
     priority_devices: lines($('#r_prio').value).map(p => ({name: p[0], priority: p[1] || '', duration: p[2] || ''})), bandwidth_rules: lines($('#r_rules').value).map((p, i) => ({name: p[0], down: ruleNum(p[1], i + 1), up: ruleNum(p[2], i + 1)}))};
-  await api('/api/config', {router, plan_down_mbps: num('#p_down'), plan_up_mbps: num('#p_up'), gateway_override: $('#g_over').value, custom_target: $('#custom').value});
-  $('#r_msg').textContent = t('r.saved'); routerDirty = false; await loadRouter();
+  const body = {router, plan_down_mbps: num('#p_down'), plan_up_mbps: num('#p_up'), gateway_override: $('#g_over').value, custom_target: $('#custom').value};
+  // cleared before the request: what is typed while it runs sets the flag again, and the reload below then leaves the form alone
+  const wasDirty = routerDirty; routerDirty = false;
+  try { await api('/api/config', body); } catch (e) { routerDirty = wasDirty || routerDirty; throw e; }
+  $('#r_msg').textContent = t('r.saved'); await loadRouter();
 });
 $('#r_file').onchange = guard(async () => {
   try {

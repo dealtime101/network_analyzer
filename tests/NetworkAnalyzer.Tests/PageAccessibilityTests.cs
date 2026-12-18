@@ -278,6 +278,9 @@ public class PageAccessibilityTests
         var save = Regex.Match(Page, @"\$\('#r_save'\)\.onclick = guard\(async \(\) => \{[\s\S]*?\n\}\);").Value;
         Assert.NotEmpty(save);
         Assert.Contains("routerDirty = false", save);
+        // NET600.136: the mark is cleared BEFORE the request, so what is typed while it runs keeps the form protected from the reload; a failure restores it
+        Assert.True(save.IndexOf("routerDirty = false", StringComparison.Ordinal) < save.IndexOf("await api('/api/config'", StringComparison.Ordinal));
+        Assert.Matches(@"catch \(e\) \{ routerDirty = ", save);
     }
 
     [Fact]

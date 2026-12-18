@@ -71,7 +71,7 @@ public static class Report
     static int chartSeq;
 
     /// <summary>Curve = maximum per column (spikes stay visible).</summary>
-    public static string SvgChart(List<ChartSeries> series, double t0, double t1, IEnumerable<Mark>? marks = null, IEnumerable<Phase>? phases = null, int height = 170, string unit = "ms", double? clip = null, string title = "")
+    public static string SvgChart(List<ChartSeries> series, double t0, double t1, IEnumerable<Mark>? marks = null, IEnumerable<Phase>? phases = null, int height = 170, string unit = "ms", double? clip = null, string title = "", double? fixedMax = null)
     {
         const int W = 860, L = 46, B = 18, cols = 430;
         int H = height;
@@ -79,7 +79,8 @@ public static class Report
         var allv = series.SelectMany(s => s.Pts.Select(p => p.V)).ToList();
         // nothing at all is "no data"; failures alone are a chart (a total outage is a run of failures, not an absence of measurement)
         if (allv.Count == 0 && !series.Any(s => s.Lost.Count > 0)) return $"<p class=\"muted\">{E(T("rep.nochart"))}</p>";
-        double ymax = Math.Max(clip ?? (allv.Count > 0 ? allv.Max() : 100.0), 1e-9) * 1.08;   // no value to scale on: a default scale
+        // fixedMax: a quantity with a natural ceiling (Wi-Fi signal, 100 %) keeps that scale, so 30 % does not look like 100 % and the axis never passes it
+        double ymax = fixedMax ?? Math.Max(clip ?? (allv.Count > 0 ? allv.Max() : 100.0), 1e-9) * 1.08;   // no value to scale on: a default scale
         double X(double t) => L + (t - t0) / span * (W - L - 6);
         double Y(double v) => 4 + (1 - Math.Min(v, ymax) / ymax) * (H - B - 4);
         string N1(double x) => x.ToString("0.0", Inv);
@@ -93,7 +94,12 @@ public static class Report
         var descId = $"chart-desc-{Interlocked.Increment(ref chartSeq)}";   // ids are unique in a document, and a report holds several charts
         var o = new StringBuilder($"<svg viewBox=\"0 0 {W} {H}\" role=\"img\" class=\"chart\" aria-label=\"{name}\" aria-describedby=\"{descId}\"><title>{name}</title><desc id=\"{descId}\">{desc}</desc>");
         foreach (var p in phases ?? Enumerable.Empty<Phase>())
-            o.Append($"<rect x=\"{N1(X(p.T0))}\" y=\"4\" width=\"{N1(Math.Max(1, X(p.T1) - X(p.T0)))}\" height=\"{H - B - 4}\" fill=\"#8884\" /><text x=\"{N1(X(p.T0) + 2)}\" y=\"14\" font-size=\"9\" fill=\"#666\">{E(p.Name)}</text>");
+        {
+            double pw = Math.Max(1, X(p.T1) - X(p.T0));
+            // the name is drawn only where it fits (about 5.5 units a letter): in a long session a short phase would stack unreadable text; it stays in the rectangle's tooltip
+            var label = pw >= p.Name.Length * 5.5 + 4 ? $"<text x=\"{N1(X(p.T0) + 2)}\" y=\"14\" font-size=\"9\" fill=\"#666\">{E(p.Name)}</text>" : "";
+            o.Append($"<rect x=\"{N1(X(p.T0))}\" y=\"4\" width=\"{N1(pw)}\" height=\"{H - B - 4}\" fill=\"#8884\"><title>{E(p.Name)}</title></rect>{label}");
+        }
         for (int i = 0; i < 5; i++)
         {
             double y = 4 + i * (H - B - 4) / 4.0;
@@ -102,7 +108,7 @@ public static class Report
         for (int i = 0; i <= 6; i++)
         {
             double t = t0 + span * i / 6;
-            o.Append($"<text x=\"{N1(X(t))}\" y=\"{H - 4}\" font-size=\"9\" text-anchor=\"middle\" fill=\"#666\">{Ts(t, span < 600 ? "HH:mm:ss" : "HH:mm")}</text>");  // short session: ticks are seconds apart, minutes would repeat
+            o.Append($"<text x=\"{N1(X(t))}\" y=\"{H - 4}\" font-size=\"9\" text-anchor=\"{(i == 6 ? "end" : "middle")}\" fill=\"#666\">{Ts(t, span < 600 ? "HH:mm:ss" : "HH:mm")}</text>");  // short session: ticks are seconds apart, minutes would repeat
         }
         foreach (var s in series)
         {
@@ -244,7 +250,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
         var dns = new List<ChartSeries> { new() { Name = T("rep.s.dns"), Color = "#1a7f37", Pts = d.S("dns:sys_hit").Where(s => s.Ok && s.V.HasValue).Select(s => (s.T, s.V!.Value)).ToList(), Lost = d.S("dns:sys_hit").Where(s => !s.Ok).Select(s => s.T).ToList() } };
         if (dns[0].Pts.Count > 0 || dns[0].Lost.Count > 0) o.Append($"<h3>{E(T("rep.dns"))}</h3>").Append(SvgChart(dns, d.Started, end, marks, d.Phases, height: 120, title: T("rep.dns"))).Append(Legend(dns));
         var wf = new List<ChartSeries> { new() { Name = T("rep.s.wifi"), Color = "#8250df", Pts = d.S("wifi:signal").Where(s => s.V.HasValue).Select(s => (s.T, s.V!.Value)).ToList() } };
-        if (wf[0].Pts.Count > 0) o.Append($"<h3>{E(T("rep.s.wifi"))}</h3>").Append(SvgChart(wf, d.Started, end, marks, d.Phases, height: 110, unit: "%", title: T("rep.s.wifi"))).Append(Legend(wf));
+        if (wf[0].Pts.Count > 0) o.Append($"<h3>{E(T("rep.s.wifi"))}</h3>").Append(SvgChart(wf, d.Started, end, marks, d.Phases, height: 110, unit: "%", title: T("rep.s.wifi"), fixedMax: 100)).Append(Legend(wf));
 
         o.Append($"<h2>{E(T("rep.h.measures"))}</h2><table><tr><th>{E(T("rep.th.target"))}</th><th>{E(T("rep.th.state"))}</th><th>{E(T("rep.th.requests"))}</th><th>{E(T("rep.th.loss"))}</th><th>{E(T("rep.th.median"))}</th><th>p95 ms</th><th>{E(T("rep.th.max"))}</th><th>{E(T("rep.th.jitter"))}</th><th>Min ms</th></tr>");
         foreach (var t in a.Stats.Targets) o.Append(StatRow($"{t.Label} — {t.Host}", t.StateText, t.Stats));

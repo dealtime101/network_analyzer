@@ -198,7 +198,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
         var act = env.Active;
         double end = d.EndOrLast;
         var o = new StringBuilder();
-        o.Append($"<!doctype html><html lang='{Loc.Lang}'><head><meta charset='utf-8'><title>{E(T("rep.title"))} — #{d.Id}</title><style>{Css}</style></head><body>");
+        o.Append($"<!doctype html><html lang='{Loc.Lang}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{E(T("rep.title"))} — #{d.Id}</title><style>{Css}</style></head><body>");
         o.Append($"<h1>{E(T("rep.title"))}</h1><p class='muted'>{E(T("rep.session", d.Id, string.IsNullOrEmpty(d.Label) ? T("rep.nolabel") : d.Label, Ts(d.Started, "yyyy-MM-dd HH:mm"), Ts(end, "HH:mm"), ((end - d.Started) / 60).ToString("0", Inv), d.Link))}" + (version.Length > 0 ? E(T("rep.version", version)) : "") + "</p>");
         o.Append($"<p class='warn'>{T("rep.disclaimer")}</p>");
         o.Append($"<h2>{E(T("rep.h.summary"))}</h2>").Append(string.Concat(a.Summary.Select(r => $"<p>{E(r)}</p>")));

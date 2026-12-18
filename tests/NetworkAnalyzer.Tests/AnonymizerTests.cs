@@ -55,9 +55,10 @@ public class AnonymizerTests
         var text1 = Anonymizer.For(new[] { d }).Apply($"a {gw} b {Hop} c {gw}");
         var text2 = Anonymizer.For(new[] { d }).Apply($"a {gw} b {Hop} c {gw}");
         Assert.Equal(text1, text2);
-        var parts = text1.Split(' ');
-        Assert.Equal(parts[1], parts[5]);                                    // the same address twice
-        Assert.NotEqual(parts[1], parts[3]);                                 // two addresses
+        var parts = System.Text.RegularExpressions.Regex.Matches(text1, "Host [A-Z]+").Select(m => m.Value).ToList();
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(parts[0], parts[2]);                                    // the same address twice
+        Assert.NotEqual(parts[0], parts[1]);                                 // two addresses
         Assert.Equal("A", Anonymizer.Letters(0)); Assert.Equal("Z", Anonymizer.Letters(25)); Assert.Equal("AA", Anonymizer.Letters(26));
     }
 

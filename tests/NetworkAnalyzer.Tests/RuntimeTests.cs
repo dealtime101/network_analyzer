@@ -1790,6 +1790,12 @@ public class RecorderTests
         Assert.Equal("fe80::1%12", t[0].Host);   // a link-local gateway needs its zone, on every platform
         Assert.Equal("fe80::1%3", Recorder.BuildTargets(new EnvInfo { Active = new AdapterInfo { Gw6 = "fe80::1%3", Index = 12 } }, "")[0].Host);
         Assert.Equal("fe80::1", Recorder.BuildTargets(new EnvInfo { Active = new AdapterInfo { Gw6 = "fe80::1", Index = 0 } }, "")[0].Host);   // unknown index: no bogus zone
+        // NET600.49: a typed IPv6 gateway is family 6 and gets the zone like the detected one; a typed IPv4 one stays family 4
+        t = Recorder.BuildTargets(new EnvInfo { Active = new AdapterInfo { Gw4 = "10.0.0.1", Index = 12 } }, "", "fe80::1");
+        Assert.Equal(6, t[0].Family);
+        Assert.Equal("fe80::1%12", t[0].Host);
+        Assert.Equal(6, Recorder.BuildTargets(new EnvInfo { Active = new AdapterInfo { Index = 12 } }, "", "2001:db8::1")[0].Family);
+        Assert.Equal(4, Recorder.BuildTargets(new EnvInfo { Active = new AdapterInfo { Index = 12 } }, "", "192.168.1.254")[0].Family);
     }
 
     [Fact]

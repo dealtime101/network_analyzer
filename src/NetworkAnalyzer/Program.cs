@@ -25,7 +25,8 @@ static void Open(string url)
 // Already running? (same program answering on the port) → just open the browser on it.
 try
 {
-    using var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(800) };
+    // direct: the identity request goes to this machine, an HTTP_PROXY would send it where the running instance cannot be reached
+    using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromMilliseconds(800) };
     var json = await http.GetStringAsync($"http://127.0.0.1:{port}/api/identity");
     if (Launcher.IsNetworkAnalyzer(json))
     {

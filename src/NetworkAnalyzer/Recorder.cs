@@ -125,13 +125,16 @@ public sealed class Recorder : IDisposable
         var a = env.Active;
         var t = new List<Target>();
         var gw = string.IsNullOrWhiteSpace(gatewayOverride) ? a?.Gw4 : gatewayOverride;
+        // an IPv6 address typed as the gateway is family 6 like the detected one (family 4 would fail to resolve on every try), with the zone a link-local address needs
+        string WithScope(string h) => a is { Index: > 0 } && h.StartsWith("fe80", StringComparison.OrdinalIgnoreCase) && !h.Contains('%') ? $"{h}%{a.Index}" : h;
         if (!string.IsNullOrEmpty(gw))
-            t.Add(new Target { Id = "gateway", Host = Probes.ValidateHost(gw), Role = "gateway", Family = 4 });
-        else if (a?.Gw6 != null)
         {
-            var scope = a.Index > 0 && a.Gw6.StartsWith("fe80", StringComparison.OrdinalIgnoreCase) && !a.Gw6.Contains('%') ? $"%{a.Index}" : "";
-            t.Add(new Target { Id = "gateway", Host = a.Gw6 + scope, Role = "gateway", Family = 6 });
+            var host = Probes.ValidateHost(gw);
+            bool v6 = IPAddress.TryParse(host.Split('%')[0], out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+            t.Add(new Target { Id = "gateway", Host = v6 ? WithScope(host) : host, Role = "gateway", Family = v6 ? 6 : 4 });
         }
+        else if (a?.Gw6 != null)
+            t.Add(new Target { Id = "gateway", Host = WithScope(a.Gw6), Role = "gateway", Family = 6 });
         foreach (var (id, host) in InternetTargets)
             t.Add(new Target { Id = id, Host = host, Role = "internet", Family = 4, TcpPort = 443 });
         if (env.Ipv6Global)

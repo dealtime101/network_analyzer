@@ -93,6 +93,7 @@ public static partial class Loc
         Add("err.stopping", "The previous session is still being closed: try again in a few seconds.", "La session précédente est en cours de fermeture : réessayez dans quelques secondes.");
         Add("err.invalid_duration", "Invalid duration.", "Durée invalide.");
         Add("err.invalid_link", "Invalid link type.", "Type de liaison invalide.");
+        Add("err.internal", "Internal error: the request failed. The details are in the application's error log.", "Erreur interne : la requête a échoué. Le détail figure dans le journal d'erreurs de l'application.");
         Add("err.invalid_number", "Invalid number.", "Nombre invalide.");
         Add("err.invalid_host", "Invalid address: '{0}'", "Adresse invalide : '{0}'");
         Add("err.invalid_port", "Invalid port: '{0}'", "Port invalide : '{0}'");

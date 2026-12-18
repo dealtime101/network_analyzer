@@ -55,7 +55,7 @@ public static partial class Loc
         Add("lan.ev.wifi_link", "The Wi-Fi LINK rate (≠ Internet speed) drops from {0} to {1} Mbps.", "Le débit de LIAISON Wi-Fi (≠ débit Internet) chute de {0} à {1} Mbps.");
         Add("lan.ev.roams", "{0} Wi-Fi access point change(s) during the session.", "{0} changement(s) de point d'accès Wi-Fi pendant la session.");
         Add("lan.ev.neighbors", "{0} neighbouring network(s) with a notable signal on the same channel (indicative; non-Wi-Fi interference — microwave ovens, Bluetooth — cannot be measured here).", "{0} réseau(x) voisin(s) avec un signal notable sur le même canal (indicatif ; les interférences non Wi-Fi — micro-ondes, Bluetooth — ne sont pas mesurables ici).");
-        Add("lan.limit_no_wifi", "No Wi-Fi measurement available (Windows did not expose them).", "Aucune mesure Wi-Fi disponible (Windows ne les a pas exposées).");
+        Add("lan.limit_no_wifi", "No Wi-Fi measurements available (Windows did not expose them).", "Aucune mesure Wi-Fi disponible (Windows ne les a pas exposées).");
         Add("lan.counter.wired", "Wired connection: Wi-Fi is ruled out for this session.", "Connexion filaire : le Wi-Fi est hors de cause pour cette session.");
         Add("lan.ev.load_gw", "Under load, latency to the gateway rises too (+{0} ms): the local link itself saturates (Wi-Fi or router queue on the LAN side).", "Sous charge, la latence vers la passerelle monte aussi (+{0} ms) : le lien local lui-même sature (Wi-Fi ou file du routeur côté LAN).");
         Add("lan.action.wifi1", "Move the computer closer to the router or use an Ethernet cable to compare.", "Rapprocher l'ordinateur du routeur ou utiliser un câble Ethernet pour comparer.");
@@ -126,7 +126,7 @@ public static partial class Loc
         Add("dnsr.next", "Change the PC's DNS (e.g. 1.1.1.1 or 9.9.9.9), run another session and compare resolution times.", "Changer le DNS du PC (ex. 1.1.1.1 ou 9.9.9.9), refaire une session et comparer les temps de résolution.");
         Add("dnsr.limit_none", "No DNS measurement available.", "Aucune mesure DNS disponible.");
         Add("dnsr.limit_nohit", "No cached lookup was measured: only the uncached ones could be evaluated.", "Aucune résolution en cache n'a été mesurée : seules celles sans cache ont pu être évaluées.");
-        Add("dnsr.ev.fail", "Resolution failures: {0}% ({1} of {2})on the configured DNS.", "Échecs de résolution : {0} % ({1} sur {2}) sur le DNS configuré.");
+        Add("dnsr.ev.fail", "Resolution failures: {0}% ({1} of {2}) on the configured DNS.", "Échecs de résolution : {0} % ({1} sur {2}) sur le DNS configuré.");
         Add("dnsr.ev.slow", "Slow resolution (common names): median {0}.", "Résolution lente (noms courants) : médiane {0}.");
         Add("dnsr.ev.peaks", "Resolution spikes: p95 {0}, max {1}.", "Pics de résolution : p95 {0}, max {1}.");
         Add("dnsr.ev.cold", "Slow cold resolution: median {0}.", "Résolution à froid lente : médiane {0}.");

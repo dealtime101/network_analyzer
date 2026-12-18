@@ -67,7 +67,7 @@ public static class RouterQos
 
     public static (double? Down, double? Up) Limits(RouterConfig r) => (ToMbps(r.LimitDown, r.Unit), ToMbps(r.LimitUp, r.Unit));
 
-    static readonly string[] AlwaysWords = { "always", "toujours", "unlimited", "illimitee", "illimitée", "∞" };
+    static readonly string[] AlwaysWords = { "always", "toujours", "unlimited", "illimitee", "illimitée", "illimite", "illimité", "permanent", "permanente", "∞" };
 
     /// <summary>Configuration ↔ measurements comparison.</summary>
     public static List<RouterFinding> Check(RouterConfig? r, (double? Down, double? Up) meas, AppConfig cfg, double worstDelta)

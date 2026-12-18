@@ -134,7 +134,7 @@ public static class Api
         catch (Exception e)  // a request error must never stop the server
         {
             app.LogError(method, path, e);   // ...but it leaves a trace for whoever has to find the cause
-            await Write(ctx, 500, new { error = $"{e.GetType().Name}: {e.Message}" });
+            await Write(ctx, 500, new { error = Loc.T("err.internal") });   // translated and generic: the type, message and paths stay in the log
         }
     }
 

@@ -32,7 +32,9 @@ public class InvariantTests
             ["fr"] = new(@"cause (est )?(certaine|confirmée)|\best confirmée?\b|il est (prouvé|certain)|prouvé que|cause (certaine|confirmée)|c'est certain", RegexOptions.IgnoreCase),
         };
         var caution = new Dictionary<string, string> { ["en"] = "not confirmed causes", ["fr"] = "pas des causes confirmées" };
-        foreach (var lang in bad.Keys)
+        foreach (var lang in Loc.Languages)   // every language the app has, not the ones listed above: a new one must bring its patterns
+        {
+            Assert.True(bad.ContainsKey(lang) && caution.ContainsKey(lang), $"{lang}: no forbidden-wording pattern or caution sentence for this language");
             using (Loc.Scope(lang))
                 foreach (var scn in Simulator.Scenarios)
                 {
@@ -40,6 +42,7 @@ public class InvariantTests
                     Assert.False(bad[lang].IsMatch(ScenarioTests.Text(a)), $"{lang}/{scn}");
                     if (a.Hypotheses.Count > 0) Assert.Contains(a.Summary, r => r.Contains(caution[lang]));
                 }
+        }
         // the patterns themselves must be able to match, or the loop above proves nothing
         Assert.Matches(bad["fr"], "la cause est confirmée");
         Assert.Matches(bad["fr"], "Il est certain que votre FAI");

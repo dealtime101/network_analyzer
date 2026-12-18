@@ -25,9 +25,12 @@ public static class Probes
     public static string ValidateHost(string? host)
     {
         host = (host ?? "").Trim();
-        if (host.Length == 0 || host.StartsWith('-') || host.Length > 253 || !HostOk.IsMatch(host))
+        // International names become punycode first (as the DNS probe does); the strict check then runs on the ASCII form.
+        var ascii = host;
+        if (host.Any(c => c > 127)) { try { ascii = new System.Globalization.IdnMapping().GetAscii(host.TrimEnd('.')); } catch (ArgumentException) { } }
+        if (ascii.Length == 0 || ascii.StartsWith('-') || ascii.Length > 253 || !HostOk.IsMatch(ascii))
             throw new ArgumentException(Loc.T("err.invalid_host", host));
-        return host;
+        return ascii;
     }
 
     // ------------------------------------------------------------------ resolution (cached by the caller)

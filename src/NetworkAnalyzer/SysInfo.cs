@@ -19,7 +19,7 @@ public static partial class SysInfo
 {
     static readonly Regex VpnRx = new(@"vpn|tap-windows|wintun|wireguard|openvpn|nordlynx|tailscale|zerotier|fortinet|forticlient|anyconnect|globalprotect|pulse secure|protonvpn|mullvad|warp|softether|l2tp|sstp|\bppp", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     static readonly Regex VirtualRx = new(@"hyper-v|vmware|virtualbox|vethernet|wsl|docker|loopback|bluetooth|miniport|isatap|teredo|veth|br-|virbr", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    static readonly Regex WifiRx = new(@"wi-?fi|wireless|802\.11|wlan|sans fil", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex WifiRx = new(@"wi-?fi|wireless|802\.11|wlan|sans fil|^wl[a-z]", RegexOptions.IgnoreCase | RegexOptions.Compiled);  // ^wl: Linux names (wlan0, wlp3s0, wlo1); macOS "en0" is not told apart from wired
 
     [DllImport("iphlpapi.dll")]
     static extern int GetBestInterface(uint destAddr, out uint ifIndex);
@@ -40,7 +40,7 @@ public static partial class SysInfo
         if (WindowsBuiltinRx.IsMatch(description)) return "virtual";
         if (VpnRx.IsMatch(text) || type is NetworkInterfaceType.Tunnel or NetworkInterfaceType.Ppp) return "vpn";
         if (VirtualRx.IsMatch(text)) return "virtual";
-        if (type == NetworkInterfaceType.Wireless80211 || WifiRx.IsMatch(text)) return "wifi";
+        if (type == NetworkInterfaceType.Wireless80211 || WifiRx.IsMatch(text)) return "wifi";  // ^wl is anchored on the text start = the interface name
         if (type is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx or NetworkInterfaceType.Ethernet3Megabit) return "ethernet";
         return "other";
     }

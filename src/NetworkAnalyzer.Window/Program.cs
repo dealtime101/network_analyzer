@@ -13,13 +13,15 @@ static class Program
         var app = new App();
         var (web, port) = Api.StartAsync(app, 0).GetAwaiter().GetResult();
         var view = new WebView2 { Dock = DockStyle.Fill };
-        var form = new Form { Text = $"Network Analyzer {AppVersion.Display}", Width = 1280, Height = 860, StartPosition = FormStartPosition.CenterScreen };
+        var form = new Form { Text = $"Network Analyzer {AppVersion.Display}", Width = Math.Min(1280, Screen.PrimaryScreen!.WorkingArea.Width), Height = Math.Min(860, Screen.PrimaryScreen!.WorkingArea.Height), StartPosition = FormStartPosition.CenterScreen };
         form.Controls.Add(view);
         form.Load += async (_, _) =>
         {
             try
             {
-                await view.EnsureCoreWebView2Async();
+                // Data folder under LocalAppData: the default one sits next to the exe, which fails in Program Files or on a read-only share.
+                var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetworkAnalyzer", "WebView2");
+                await view.EnsureCoreWebView2Async(await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, data));
                 // The page lives on the loopback server: anything else (a link in the report, say) goes to the real browser.
                 view.CoreWebView2.NewWindowRequested += (_, e) => { e.Handled = true; OpenExternal(e.Uri); };
                 view.CoreWebView2.NavigationStarting += (_, e) =>

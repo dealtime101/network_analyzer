@@ -240,9 +240,9 @@ public sealed class LoadTest : IDisposable
         // It counts for the peak and as the only rate of a phase stopped before its first sample; in the sustained median it takes
         // part only when it is long enough (half a second) not to add noise.
         double tail = elapsed - lastT;
-        if (tail >= 0.2 && total > lastN)
+        if ((tail >= 0.2 || all.Count == 0) && total > lastN)   // a phase that ended before its first sample (fast line, small cap) still gets one
         {
-            double bps = (total - lastN) * 8 / tail;
+            double bps = (total - lastN) * 8 / Math.Max(tail, 1e-3);
             all.Add(bps);
             current = bps;
             rec.Emit(series, bps, true);

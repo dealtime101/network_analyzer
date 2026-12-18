@@ -66,8 +66,20 @@ public static class Launcher
     public static ProcessStartInfo? BrowserCommand(string url, bool? windows = null, bool? macOS = null, bool? linux = null)
     {
         if (windows ?? OperatingSystem.IsWindows()) return new ProcessStartInfo(url) { UseShellExecute = true };
-        if (macOS ?? OperatingSystem.IsMacOS()) return new ProcessStartInfo("open", url) { RedirectStandardError = true, RedirectStandardOutput = true };
-        if (linux ?? OperatingSystem.IsLinux()) return new ProcessStartInfo("xdg-open", url) { RedirectStandardError = true, RedirectStandardOutput = true };
+        if (macOS ?? OperatingSystem.IsMacOS()) return Detached("open", url);
+        if (linux ?? OperatingSystem.IsLinux()) return Detached("xdg-open", url);
         return null;
+    }
+
+    /// <summary>Opener run through sh with its output sent to /dev/null: a browser started by it keeps the inherited descriptors for its whole life, and a pipe
+    /// that nobody reads would fill up and block it (or fail its writes once this program is gone). The URL is a separate argument ($1), never part of the script.</summary>
+    static ProcessStartInfo Detached(string opener, string url)
+    {
+        var psi = new ProcessStartInfo("sh");
+        psi.ArgumentList.Add("-c");
+        psi.ArgumentList.Add($"{opener} \"$1\" >/dev/null 2>&1");
+        psi.ArgumentList.Add("sh");
+        psi.ArgumentList.Add(url);
+        return psi;
     }
 }

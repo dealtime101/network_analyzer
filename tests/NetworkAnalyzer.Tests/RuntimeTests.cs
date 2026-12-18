@@ -200,7 +200,12 @@ public class LoadTestTests
         };
         var lt = new LoadTest(NewRec(), cfg);
         lt.Start();
-        await Task.Delay(600);        // before the first one-second sample
+        // wait for the phase itself to be running (a loaded machine may start it late), then a short delay for bytes to flow, then cancel:
+        // the time is counted from the phase start, so the stop still comes before the first one-second sample
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (lt.Status().Phase != "download" && DateTime.UtcNow < until) await Task.Delay(10);
+        Assert.Equal("download", lt.Status().Phase);
+        await Task.Delay(300);
         lt.Cancel();
         await lt.Task!.WaitAsync(TimeSpan.FromSeconds(20));
         var r = lt.Status().Results.Single();

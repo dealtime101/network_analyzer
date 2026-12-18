@@ -80,9 +80,12 @@ public class LauncherTests
         Assert.True(win.UseShellExecute);
         Assert.Equal("http://127.0.0.1:8765", win.FileName);
         var mac = Launcher.BrowserCommand("http://127.0.0.1:8765", windows: false, macOS: true, linux: false)!;
-        Assert.Equal(("open", "http://127.0.0.1:8765"), (mac.FileName, mac.Arguments));
+        // NET600.88: through sh, output to /dev/null, the URL as a separate argument (no pipe left undrained, no URL inside the script)
+        Assert.Equal(new[] { "-c", "open \"$1\" >/dev/null 2>&1", "sh", "http://127.0.0.1:8765" }, mac.ArgumentList.ToArray());
+        Assert.False(mac.RedirectStandardOutput || mac.RedirectStandardError);
         var lin = Launcher.BrowserCommand("http://127.0.0.1:8765", windows: false, macOS: false, linux: true)!;
-        Assert.Equal("xdg-open", lin.FileName);
+        Assert.Equal("sh", lin.FileName);
+        Assert.Equal(new[] { "-c", "xdg-open \"$1\" >/dev/null 2>&1", "sh", "http://127.0.0.1:8765" }, lin.ArgumentList.ToArray());
         Assert.Null(Launcher.BrowserCommand("http://127.0.0.1:8765", windows: false, macOS: false, linux: false));   // unknown: the user is told to open it by hand
     }
 }

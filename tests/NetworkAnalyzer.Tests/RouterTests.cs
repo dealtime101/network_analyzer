@@ -196,32 +196,51 @@ public class RouterTests
 
     [Fact]
     public void LimitAboveRealSpeedDoesNothing()
-        => Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "bandwidth_limit", LimitDown = 500, LimitUp = 50 }), k => k.Txt.Contains("limits nothing"));
+    {
+        using var _ = Loc.Scope("en");   // these tests compare English text: the language is fixed, not whatever the machine has
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "bandwidth_limit", LimitDown = 500, LimitUp = 50 }), k => k.Txt.Contains("limits nothing"));
+    }
 
     [Fact]
     public void MeasuredAboveLimitMeansLimitNotApplied()
-        => Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "bandwidth_limit", LimitDown = 100 }), k => k.Sev == "problem" && k.Txt.Contains("EXCEEDS"));
+    {
+        using var _ = Loc.Scope("en");
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "bandwidth_limit", LimitDown = 100 }), k => k.Sev == "problem" && k.Txt.Contains("EXCEEDS"));
+    }
 
     [Fact]
     public void UnitConfusionDetected()
     {
+        using var _ = Loc.Scope("en");
         Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, LimitDown = 300000 }), k => k.Sev == "problem" && k.Txt.Contains("unit mix-up"));
         Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, LimitDown = 0.3 }), k => k.Txt.Contains("unit mix-up"));
     }
 
     [Fact]
-    public void CoherentLimitIsReportedOk() => Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, LimitDown = 280 }), k => k.Sev == "ok");
+    public void CoherentLimitIsReportedOk()
+    {
+        using var _ = Loc.Scope("en");
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, LimitDown = 280 }), k => k.Sev == "ok");
+    }
 
     [Fact]
     public void PriorityIsNotQueueManagement()
-        => Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "priority" }), k => k.Txt.Contains("priority-based") && k.Txt.Contains("queue"));
+    {
+        using var _ = Loc.Scope("en");
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, QosType = "priority" }), k => k.Txt.Contains("priority-based") && k.Txt.Contains("queue"));
+    }
 
     [Fact]
-    public void SqmIsNeverAssumed() => Assert.Contains(Kinds(new RouterConfig { QosEnabled = false }), k => k.Txt.Contains("SQM") && k.Txt.Contains("unknown"));
+    public void SqmIsNeverAssumed()
+    {
+        using var _ = Loc.Scope("en");
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = false }), k => k.Txt.Contains("SQM") && k.Txt.Contains("unknown"));
+    }
 
     [Fact]
     public void TemporaryPriorityNoted()
     {
+        using var _ = Loc.Scope("en");
         // one criterion for both directions: the "limited to" note about a priority that expires
         bool Temporary((string Sev, string Txt) k) => k.Txt.Contains("PC") && k.Txt.Contains("limited to");
         Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, PriorityDevices = { new PriorityDevice { Name = "PC", Duration = "2 hours" } } }), k => Temporary(k) && k.Txt.Contains("2 hours"));
@@ -231,11 +250,15 @@ public class RouterTests
 
     [Fact]
     public void BandwidthRuleBelowMeasuredSpeedIsFlagged()
-        => Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, BandwidthRules = { new BandwidthRule { Name = "Lounge", Down = 50, Up = 5 } } }), k => k.Sev == "warning" && k.Txt.Contains("Lounge"));
+    {
+        using var _ = Loc.Scope("en");
+        Assert.Contains(Kinds(new RouterConfig { QosEnabled = true, BandwidthRules = { new BandwidthRule { Name = "Lounge", Down = 50, Up = 5 } } }), k => k.Sev == "warning" && k.Txt.Contains("Lounge"));
+    }
 
     [Fact]
     public void ProposalsHaveJustificationAndRollbackAndNothingAutomatic()
     {
+        using var en = Loc.Scope("en");
         var rc = new RouterConfig { QosEnabled = true, QosType = "priority", LimitDown = 500, LimitUp = 50 };
         var props = RouterQos.Propose(rc, Meas, 200);
         Assert.NotEmpty(props);
@@ -255,6 +278,7 @@ public class RouterTests
     [Fact]
     public void RouterRuleIntegration()
     {
+        using var _ = Loc.Scope("en");
         var cfg = new AppConfig { Router = new RouterConfig { QosEnabled = true, QosType = "priority", LimitDown = 900, LimitUp = 900 } };
         var a = ScenarioTests.Run("bufferbloat", cfg);
         var r = a.Hypotheses.Where(h => h.Id == "router_qos").ToList();

@@ -13,9 +13,37 @@ public class PageAccessibilityTests
     /// <summary>The static markup only: the script and the i18n dictionaries are not part of what is parsed here.</summary>
     static string Markup => Regex.Replace(Page, @"<script\b[\s\S]*?</script>", "", RegexOptions.IgnoreCase);
 
+    /// <summary>One of the two translation dictionaries of the page ("en" or "fr"), cut out of the script.</summary>
+    static string Dictionary(string lang)
+    {
+        var start = Page.IndexOf($"\n{lang}: {{", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"dictionary {lang} not found");
+        var end = lang == "en" ? Page.IndexOf("\nfr: {", start, StringComparison.Ordinal) : Page.IndexOf("\n};", start, StringComparison.Ordinal);
+        Assert.True(end > start, $"end of dictionary {lang} not found");
+        return Page[start..end];
+    }
+
+    /// <summary>The key is defined exactly once in the English dictionary and exactly once in the French one (a count over the whole page
+    /// would accept a key defined twice in one language and missing from the other).</summary>
+    static bool InBothDictionaries(string key)
+        => new[] { "en", "fr" }.All(l => Regex.Matches(Dictionary(l), $@"'{Regex.Escape(key)}'\s*:").Count == 1);
+
+    /// <summary>Runs a JavaScript snippet with Node and returns what it printed. Used on pure functions of the page; see <see cref="NodeFactAttribute"/>.</summary>
+    static string Node(string script)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("node", "-") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        p.StandardInput.Write(script); p.StandardInput.Close();
+        var err = p.StandardError.ReadToEndAsync();
+        var output = p.StandardOutput.ReadToEnd();
+        Assert.True(p.WaitForExit(20000), "node did not finish");
+        Assert.True(p.ExitCode == 0, $"node failed: {err.Result}");
+        return output.Trim();
+    }
+
     static string? Attr(string tag, string name)
     {
-        var m = Regex.Match(tag, $@"\b{name}\s*=\s*(""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase);
+        var m = Regex.Match(tag, $@"(?<![\w-]){name}\s*=\s*(""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase);
         return m.Success ? (m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value) : null;
     }
 
@@ -42,7 +70,9 @@ public class PageAccessibilityTests
     {
         value = value.Trim();
         var v = Regex.Match(value, @"^var\(--([a-z-]+)\)$");
-        return v.Success ? theme.GetValueOrDefault(v.Groups[1].Value, "#000000") : value;
+        if (!v.Success) return value;
+        // a variable that is not in the theme (misspelt, or not a hex colour) is an error, not black: black on a light background would "pass"
+        return theme.TryGetValue(v.Groups[1].Value, out var hex) ? hex : throw new InvalidOperationException($"CSS variable --{v.Groups[1].Value} is not a hex colour of this theme");
     }
 
     [Theory]
@@ -54,10 +84,10 @@ public class PageAccessibilityTests
         var low = new List<string>();
         int checkedPairs = 0;
         // every rule that sets a background and a text colour together (components), plus the page text on the page and card backgrounds
-        foreach (Match rule in Regex.Matches(Page, @"([^{}@]+)\{([^{}]*\bbackground:[^{};]*;[^{}]*\bcolor:[^{};]*)[^{}]*\}"))
+        foreach (Match rule in Regex.Matches(Page, @"([^{}@]+)\{([^{}]*)\}"))   // every rule: bg and fg below decide, whatever the order of the declarations
         {
             var body = rule.Groups[2].Value;
-            var bg = Regex.Match(body, @"\bbackground:\s*(var\(--[a-z-]+\)|#[0-9a-fA-F]{3,6})");
+            var bg = Regex.Match(body, @"(?<![-a-z])background:\s*(var\(--[a-z-]+\)|#[0-9a-fA-F]{3,6})");
             var fg = Regex.Match(body, @"(?<![-a-z])color:\s*(var\(--[a-z-]+\)|#[0-9a-fA-F]{3,6})");
             if (!bg.Success || !fg.Success) continue;
             var (b, f) = (Resolve(bg.Groups[1].Value, theme), Resolve(fg.Groups[1].Value, theme));
@@ -97,7 +127,13 @@ public class PageAccessibilityTests
         foreach (var p in panels)
         {
             Assert.Equal("tabpanel", Attr(p, "role"));
-            Assert.Contains(Attr(p, "aria-labelledby"), tabIds);                                   // panel -> its tab
+            Assert.Contains(Attr(p, "aria-labelledby"), tabIds);                                   // panel -> a tab
+        }
+        // ...and back: the panel a tab controls is named by THAT tab (not by any tab: a screen reader must not announce "History" on the router panel)
+        foreach (var t in tabs)
+        {
+            var panel = panels.Single(p => Attr(p, "id") == Attr(t, "aria-controls"));
+            Assert.Equal(Attr(t, "id"), Attr(panel, "aria-labelledby"));
         }
         Assert.Equal(panelIds.OrderBy(x => x), tabs.Select(t => Attr(t, "aria-controls")).OrderBy(x => x));   // one panel per tab, none shared
         // keyboard: only the selected tab is in the tab order; arrows, Home and End move between tabs
@@ -164,7 +200,7 @@ public class PageAccessibilityTests
         Assert.Matches(@"ids\.wifir\)[^\n]*series: rates", draw);
         Assert.DoesNotMatch(@"simple\(map, 'wifi:signal'[^\n]*simple\(map, 'wifi:tx'", draw);   // no longer one list
         foreach (var key in new[] { "chart.wifi_sig", "chart.wifi_rate" })
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count >= 2, $"{key} must exist in both dictionaries");
+            Assert.True(InBothDictionaries(key), $"{key} must be defined exactly once in each dictionary");
     }
 
     [Fact]
@@ -210,25 +246,27 @@ public class PageAccessibilityTests
         Assert.NotEmpty(del);
         Assert.Matches(@"if \(!confirm\(t\('r\.shot_confirm'\)\)\) return;", del);
         foreach (var key in new[] { "r.shot_alt", "r.shot_del", "r.shot_confirm" })
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count >= 2, $"{key} must exist in both dictionaries");
+            Assert.True(InBothDictionaries(key), $"{key} must be defined exactly once in each dictionary");
     }
 
-    [Fact]
+    [NodeFact]   // the function is really executed: skipped (and said so) where Node is not installed
     public void ANumberInABandwidthRuleIsReadWithADecimalCommaOrReportedNeverSentAsNull()
     {
-        // the helper itself, extracted from the page and run as a function (no browser needed for a pure function)
         var fn = Regex.Match(Page, @"function ruleNum\(text, line\) \{[\s\S]*?\n\}").Value;
         Assert.NotEmpty(fn);
-        Assert.Contains("replace(',', '.')", fn);
-        Assert.Contains("Number.isFinite", fn);
-        Assert.Contains("throw new Error", fn);
+        var result = Node(fn + @"
+const t = (k, ...a) => k + ':' + a.join(',');
+const out = [ruleNum('12,5', 1), ruleNum('12.5', 1), ruleNum('', 1), ruleNum(undefined, 1), ruleNum('0', 1)];
+for (const bad of ['abc', '1,2,3', 'Infinity']) { try { ruleNum(bad, 7); out.push('no error for ' + bad); } catch (e) { out.push('error:' + e.message); } }
+console.log(JSON.stringify(out));");
+        Assert.Equal("[12.5,12.5,null,null,0,\"error:r.bad_number:7,abc\",\"error:r.bad_number:7,1,2,3\",\"error:r.bad_number:7,Infinity\"]", result);
         // and the rules line uses it for both columns instead of a bare unary plus
         var save = Regex.Match(Page, @"\$\('#r_save'\)\.onclick = guard\(async \(\) => \{[\s\S]*?\n\}\);").Value;
         Assert.Contains("ruleNum(p[1]", save);
         Assert.Contains("ruleNum(p[2]", save);
         Assert.DoesNotMatch(@"\+p\[[12]\]", save);
         foreach (var key in new[] { "r.bad_number" })
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count >= 2, $"{key} must exist in both dictionaries");
+            Assert.True(InBothDictionaries(key), $"{key} must be defined exactly once in each dictionary");
     }
 
     [Fact]
@@ -260,7 +298,7 @@ public class PageAccessibilityTests
         foreach (var (tab, loader) in new[] { ("diag", "loadDiagList"), ("hist", "loadHist"), ("router", "loadRouter"), ("sat", "loadEstimate") })
             Assert.Contains($"loadTab('{tab}', {loader})()", show);
         foreach (var key in new[] { "tab.load_failed", "tab.retry" })
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count >= 2, $"{key} must exist in both dictionaries");
+            Assert.True(InBothDictionaries(key), $"{key} must be defined exactly once in each dictionary");
     }
 
     [Fact]
@@ -329,7 +367,7 @@ public class PageAccessibilityTests
         Assert.Empty(bad);
         // a data-i18n-aria name must be a real, translated key
         foreach (var c in canvases.Select(c => Attr(c, "data-i18n-aria")).Where(k => k != null))
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(c!)}'\s*:").Count >= 2, $"{c} is not in both dictionaries");
+            Assert.True(InBothDictionaries(c!), $"{c} is not defined exactly once in each dictionary");
     }
 
     [Fact]
@@ -392,7 +430,7 @@ public class PageAccessibilityTests
         Assert.True(used.Count > 100);
         var missing = new List<string>();
         foreach (var key in used)
-            if (Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count < 2) missing.Add(key);   // the English and the French dictionary
+            if (!InBothDictionaries(key)) missing.Add(key);   // exactly once in the English and once in the French dictionary
         Assert.Empty(missing);
     }
 
@@ -425,7 +463,7 @@ public class PageAccessibilityTests
         Assert.Contains("lost", describe);                                                // failed probes are part of it
         Assert.Matches(@"\.sr-only\{[^}]*position:absolute", Page);                      // readable by assistive technology, not seen
         foreach (var key in new[] { "chart.desc_range", "chart.desc", "chart.desc_loss", "chart.desc_marks" })
-            Assert.True(Regex.Matches(Page, $@"'{Regex.Escape(key)}'\s*:").Count >= 2, $"{key} must exist in both dictionaries");
+            Assert.True(InBothDictionaries(key), $"{key} must be defined exactly once in each dictionary");
     }
 
     [Fact]

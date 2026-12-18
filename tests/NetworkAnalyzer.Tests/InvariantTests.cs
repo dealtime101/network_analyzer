@@ -129,12 +129,24 @@ public class InvariantTests
             {
                 int id = store.SaveComplete(Simulator.Make("wifi_unstable", 7, p => p.Minutes = 1));
                 var meta = File.ReadAllText(Path.Combine(dir, "sessions", $"{id}.meta.json"));
-                Assert.DoesNotContain("Gateway", meta);
-                Assert.DoesNotContain("Passerelle", meta);
-                Assert.DoesNotContain("\"label\":\"Custom", meta);
                 Assert.Contains("\"host\":\"192.168.0.1\"", meta);
+                // EVERY file the session wrote (meta, measurements, any other), against the translated label of every target in both languages
+                var files = Directory.GetFiles(Path.Combine(dir, "sessions"), $"{id}.*");
+                Assert.True(files.Length >= 2, "the session files were not found");
+                foreach (var file in files)
+                {
+                    var text = File.ReadAllText(file);
+                    foreach (var target in Simulator.Targets)
+                        foreach (var l in Loc.Languages)
+                            using (Loc.Scope(l))
+                                Assert.DoesNotContain($"\"label\":\"{target.Label}\"", text);
+                    Assert.DoesNotContain("Passerelle", text);
+                    Assert.DoesNotContain("Gateway (router)", text);
+                    Assert.DoesNotContain("\"label\":\"Custom", text);
+                }
             }
-        // …yet what the API returns carries the label of the current language
-        Assert.Contains("\"label\":\"Gateway (router)\"", Json.To(Simulator.Targets));
+        // …yet what the API returns carries the label of the current language, in each language
+        using (Loc.Scope("en")) Assert.Contains("\"label\":\"Gateway (router)\"", Json.To(Simulator.Targets));
+        using (Loc.Scope("fr")) Assert.Contains("\"label\":\"Passerelle (routeur)\"", Json.To(Simulator.Targets));
     }
 }

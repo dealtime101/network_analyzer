@@ -345,9 +345,15 @@ public class ReportTests
     {
         var found = new List<string>();
         bool Outside(string v) { v = v.Trim().Trim('\'', '"'); return v.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || v.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || v.StartsWith("//"); }
-        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(html, @"\b(?:src|srcset|poster)\s*=\s*(""[^""]*""|'[^']*')", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-            if (Outside(m.Groups[1].Value)) found.Add(m.Value);
-        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(html, @"<link\b[^>]*\bhref\s*=\s*(""[^""]*""|'[^']*')", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        // a value may be quoted or not (src=https://x/a.js); a srcset holds several candidates "url 1x, url 2x": each one is a load
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(html, @"\b(src|srcset|poster)\s*=\s*(""[^""]*""|'[^']*'|[^\s>""']+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            var value = m.Groups[2].Value.Trim('\'', '"');
+            var urls = m.Groups[1].Value.Equals("srcset", StringComparison.OrdinalIgnoreCase)
+                ? value.Split(',').Select(c => c.Trim().Split(' ', 2)[0]) : new[] { value };
+            if (urls.Any(Outside)) found.Add(m.Value);
+        }
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(html, @"<link\b[^>]*\bhref\s*=\s*(""[^""]*""|'[^']*'|[^\s>""']+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             if (Outside(m.Groups[1].Value)) found.Add(m.Value);
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(html, @"url\(\s*([^)]*)\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             if (Outside(m.Groups[1].Value)) found.Add(m.Value);
@@ -364,6 +370,10 @@ public class ReportTests
         Assert.NotEmpty(ExternalLoads("<link rel=\"stylesheet\" href=\"https://fonts.example.com/f.css\">"));
         Assert.NotEmpty(ExternalLoads("<img src=\"http://tracker.example.com/p.gif\">"));
         Assert.NotEmpty(ExternalLoads("<style>@import url('https://x.example.com/a.css'); body{background:url(https://x.example.com/b.png)}</style>"));
+        Assert.NotEmpty(ExternalLoads("<script src=https://cdn.example.com/x.js></script>"));                       // no quotes
+        Assert.NotEmpty(ExternalLoads("<img srcset=\"/a.png 1x, https://cdn.example.com/b.png 2x\">"));            // only the second candidate is outside
+        Assert.NotEmpty(ExternalLoads("<link rel=stylesheet href=https://fonts.example.com/f.css>"));
+        Assert.Empty(ExternalLoads("<img srcset=\"/a.png 1x, data:image/png;base64,AAAA 2x\"><img src=local.png>"));
         Assert.Empty(ExternalLoads("<img src=\"data:image/png;base64,AAAA\"><a href=\"https://www.tp-link.com/support/\">docs</a><svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"));
     }
 
@@ -419,12 +429,14 @@ public class ReportTests
         Assert.True(j["definitions"]!.AsObject().ContainsKey("jitter"));
     }
 
-    [Fact]
-    public void CsvProtectsAgainstSpreadsheetFormulas()
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://x\")")] [InlineData("+SUM(1,1)")] [InlineData("-2+3")] [InlineData("@SUM(1,1)")]   // every character a spreadsheet takes as the start of a formula
+    public void CsvProtectsAgainstSpreadsheetFormulas(string info)
     {
         var d = Simulator.Make("healthy");
-        d.Series["ping:gateway"].Add(new Sample(Simulator.T0 + 1, null, false, "=HYPERLINK(\"http://x\")"));
-        Assert.Contains("'=HYPERLINK", Report.ExportCsv(d));
+        d.Series["ping:gateway"].Add(new Sample(Simulator.T0 + 1, null, false, info));
+        var csv = Report.ExportCsv(d);
+        Assert.Contains("'" + info.Split('(')[0], csv);   // protected with a leading apostrophe
     }
 
     [Fact]
@@ -542,7 +554,9 @@ public class ReportTests
         var svg = Report.SvgChart(new() { new Report.ChartSeries { Name = "a", Pts = new() { (1, 5.0) }, Lost = lost } }, 0, 600);
         var ticks = System.Text.RegularExpressions.Regex.Matches(svg, "stroke-width=\"1.5\"");
         Assert.Equal(430, ticks.Count);   // one tick per chart column, from the first to the last
-        Assert.Contains("x1=\"85" , svg);  // the right-hand end (x ≈ 854) is reached: the old cut-off stopped near x = 600
+        var xs = System.Text.RegularExpressions.Regex.Matches(svg, "<line x1=\"([0-9.]+)\" x2=\"[0-9.]+\" y1=\"[0-9.]+\" y2=\"[0-9.]+\" stroke=\"#555\" stroke-width=\"1.5\"")
+            .Select(m => double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.True(xs.Max() > 850, $"the last tick is at x={xs.Max()}: the right-hand end (x ≈ 854) must be reached, the old cut-off stopped near x = 600");
     }
 
     [Fact]
@@ -999,10 +1013,9 @@ public class ConfigStoreTests
         Assert.Single(Directory.GetFiles(dir, "config.json.corrupt-*"));   // one backup, not one per read
     }
 
-    [Fact]
+    [UnreadableFileFact]   // needs a file this account cannot read: reported as skipped, not as a pass, where that is impossible
     public void AnUnreadableConfigFallsBackToDefaultsInsteadOfCrashing()
     {
-        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;   // needs a file this account cannot read
         var dir = Tmp.Dir();
         var file = Path.Combine(dir, "config.json");
         File.WriteAllText(file, "{\"custom_target\":\"keep.example.net\"}");
@@ -1051,10 +1064,9 @@ public class ConfigStoreTests
         Assert.Equal("fresh.example.net", store.Load().CustomTarget);
     }
 
-    [Fact]
+    [UnreadableFileFact]
     public void AConfigThatCannotBeReadIsNeverOverwrittenByASave()
     {
-        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;   // needs a file this account cannot read
         var dir = Tmp.Dir();
         var file = Path.Combine(dir, "config.json");
         File.WriteAllText(file, "{\"custom_target\":\"keep.example.net\",\"plan_down_mbps\":500}");
@@ -1256,24 +1268,29 @@ public class SessionListTests
 
 public class LoadtestStartTests
 {
-    static System.Text.Json.Nodes.JsonObject Body() => new() { ["confirm"] = true, ["phase_s"] = 5, ["cap_down_mb"] = 10, ["cap_up_mb"] = 10 };
+    // the transfer goes to a local stub server, never to the real speed server: the test does not depend on the machine's connection
+    static System.Text.Json.Nodes.JsonObject Body(string url) => new() { ["confirm"] = true, ["phase_s"] = 5, ["cap_down_mb"] = 10, ["cap_up_mb"] = 10, ["base_url"] = url };
 
     [Fact]
     public async Task ASecondStartWaitsForTheFirstAndIsThenRefused()
     {
+        await using var stub = await StubServer.StartAsync();
         var app = new App(Tmp.Dir());
-        Task<LoadEstimate>? second = null;
-        app.AfterLoadtestCheck = () =>
+        try
         {
-            app.AfterLoadtestCheck = null;
-            second = Task.Run(() => app.StartLoadtest(Body()));   // a simultaneous request, in the middle of the first one
-            Thread.Sleep(400);
-            Assert.False(second.IsCompleted, "the second start ran in parallel instead of waiting");
-        };
-        app.StartLoadtest(Body());
-        var refused = await Assert.ThrowsAsync<ApiException>(() => second!);
-        Assert.Equal(409, refused.Code);
-        await app.StopSessionAsync();
+            Task<LoadEstimate>? second = null;
+            app.AfterLoadtestCheck = () =>
+            {
+                app.AfterLoadtestCheck = null;
+                second = Task.Run(() => app.StartLoadtest(Body(stub.Url)));   // a simultaneous request, in the middle of the first one
+                Thread.Sleep(400);
+                Assert.False(second.IsCompleted, "the second start ran in parallel instead of waiting");
+            };
+            app.StartLoadtest(Body(stub.Url));
+            var refused = await Assert.ThrowsAsync<ApiException>(() => second!);
+            Assert.Equal(409, refused.Code);
+        }
+        finally { await app.StopSessionAsync(); }   // whatever failed above, the session must not run on into the next tests
     }
 }
 
@@ -1292,8 +1309,11 @@ public class ConfigInputTests
 
     [Theory]
     [InlineData("{\"custom_target\": 5}")] [InlineData("{\"gateway_override\": true}")] [InlineData("{\"custom_target\": {\"a\": 1}}")]
-    public void ANonTextAddressIsABadRequestNotAServerError(string json) =>
-        Assert.Throws<ApiException>(() => new App(Tmp.Dir()).SaveConfig((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!));
+    public void ANonTextAddressIsABadRequestNotAServerError(string json)
+    {
+        var ex = Assert.Throws<ApiException>(() => new App(Tmp.Dir()).SaveConfig((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!));
+        Assert.Equal(400, ex.Code);   // a client mistake, not a conflict (409) nor a server error
+    }
 
     [Fact]
     public void TextAndNullStillWork()
@@ -1479,10 +1499,22 @@ public class ServerTests : IAsyncLifetime
         double ended = detail["ended"]!.GetValue<double>();                       // the last measurement, not null (and not epoch 0)
         Assert.True(ended > started + 60, $"ended={ended} started={started}");
         Assert.Equal(ended, series["ended"]!.GetValue<double>());
-        // the page also copes if a null ever arrived: it shows 'running' and draws up to now
+    }
+
+    [NodeFact]   // executes the page's own functions; skipped (and said so) where Node is not installed
+    public void ThePageShowsASessionWithoutAnEndAsRunningAndDrawsItsChartUpToNow()
+    {
         var page = System.Text.Encoding.UTF8.GetString(Api.IndexBytes);
-        Assert.Contains("s.ended == null", page);
-        Assert.Contains("sd.ended ?? ", page);
+        var fns = string.Concat(new[] { @"function isRunning\(s\) \{[^\n]*\}", @"function chartEnd\(sd, now\) \{[^\n]*\}" }
+            .Select(p => System.Text.RegularExpressions.Regex.Match(page, p).Value + "\n"));
+        Assert.Contains("isRunning", fns); Assert.Contains("chartEnd", fns);
+        var psi = new System.Diagnostics.ProcessStartInfo("node", "-") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        p.StandardInput.Write(fns + "console.log(JSON.stringify([isRunning({ended: null}), isRunning({}), isRunning({ended: 5}), isRunning({ended: 0}), chartEnd({ended: null}, 99), chartEnd({ended: 7}, 99), chartEnd({ended: 0}, 99)]));");
+        p.StandardInput.Close();
+        var output = p.StandardOutput.ReadToEnd().Trim();
+        Assert.True(p.WaitForExit(20000));
+        Assert.Equal("[true,true,false,false,99,7,0]", output);   // an end of 0 is an end (null coalescing, not ||)
     }
 
     [Fact]
@@ -1830,12 +1862,13 @@ public class RecorderTests
         Assert.False(rec.TraceAsync(new[] { "127.0.0.1" }));   // stopped: the old token is cancelled, the writer closed
     }
 
-    [Fact]
+    [PhysicalInterfaceFact]   // skipped, and said so, on a machine with no usable interface: never a silent pass
     public void AnInterfaceThatWasAskedForAndIsGoneGivesNoMeasurementNotAnotherInterface()
     {
         Assert.Null(Recorder.ReadCounters("this-interface-does-not-exist"));                  // used to fall back to the busiest other one
         var any = Recorder.ReadCounters(null);                                               // with no preference the busiest is still chosen...
-        if (any != null) Assert.False(string.IsNullOrEmpty(any.Value.Name));                  // ...and its identity comes with the numbers
+        Assert.NotNull(any);
+        Assert.False(string.IsNullOrEmpty(any!.Value.Name));                                  // ...and its identity comes with the numbers
     }
 
     [Fact]

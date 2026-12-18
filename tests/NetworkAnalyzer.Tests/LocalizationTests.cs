@@ -8,7 +8,8 @@ namespace NetworkAnalyzer.Tests;
 
 public class LocalizationTests
 {
-    static readonly Regex Placeholder = new(@"\{(\d+)\}");
+    // {0}, but also {0:0.0} (format) and {1,5} (alignment): what counts is the index
+    static readonly Regex Placeholder = new(@"\{(\d+)(?:,-?\d+)?(?::[^}]*)?\}");
 
     /// <summary>The repository root, found by walking up to NetworkAnalyzer.slnx: no assumption about how deep the build output is.</summary>
     static string RepoRoot()
@@ -29,8 +30,8 @@ public class LocalizationTests
             var (en, fr) = Loc.Raw(k);
             Assert.False(string.IsNullOrWhiteSpace(en), $"{k}: English missing");
             Assert.False(string.IsNullOrWhiteSpace(fr), $"{k}: French missing");
-            var pen = Placeholder.Matches(en).Select(m => m.Value).OrderBy(x => x).ToList();
-            var pfr = Placeholder.Matches(fr).Select(m => m.Value).OrderBy(x => x).ToList();
+            var pen = Placeholder.Matches(en).Select(m => m.Groups[1].Value).OrderBy(x => x).ToList();
+            var pfr = Placeholder.Matches(fr).Select(m => m.Groups[1].Value).OrderBy(x => x).ToList();
             Assert.True(pen.SequenceEqual(pfr), $"{k}: parameters differ, EN [{string.Join(", ", pen)}] vs FR [{string.Join(", ", pfr)}]");
         }
     }
@@ -75,19 +76,60 @@ public class LocalizationTests
         Assert.Single(Loc.MissingKeys, k => k == key);
     }
 
+    static readonly Regex KeyShape = new("\"([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)\"");
+
+    /// <summary>The key-shaped string literals in the key argument of every T(...) / Loc.T(...) / In(lang, ...) call: the first argument of T, the second
+    /// of In, whatever the language argument is (a variable) and whatever chooses the key (T(ok ? "a.b" : "a.c")).</summary>
+    internal static IEnumerable<string> KeyLiteralsInCalls(string code)
+    {
+        foreach (Match m in Regex.Matches(code, @"(?<![\w.])(?:Loc\.)?(T|In)\("))
+        {
+            var before = code[Math.Max(0, m.Index - 12)..m.Index].TrimEnd();
+            if (before.EndsWith("string") || before.EndsWith("void")) continue;   // the definition itself
+            var args = SplitArguments(code, m.Index + m.Length);
+            int at = m.Groups[1].Value == "In" ? 1 : 0;
+            if (args.Count <= at) continue;
+            foreach (Match k in KeyShape.Matches(args[at])) yield return k.Groups[1].Value;
+        }
+    }
+
+    /// <summary>The top-level arguments of the call whose opening parenthesis is just before <paramref name="pos"/> (strings and nested brackets are skipped over).</summary>
+    static List<string> SplitArguments(string s, int pos)
+    {
+        var args = new List<string>();
+        int depth = 1, start = pos;
+        for (int i = pos; i < s.Length && depth > 0; i++)
+        {
+            char c = s[i];
+            if (c == '"') { for (i++; i < s.Length && s[i] != '"'; i++) if (s[i] == '\\') i++; }   // a string literal (escapes skipped)
+            else if (c is '(' or '[' or '{') depth++;
+            else if (c is ')' or ']' or '}') { if (--depth == 0) args.Add(s[start..i]); }
+            else if (c == ',' && depth == 1) { args.Add(s[start..i]); start = i + 1; }
+        }
+        return args;
+    }
+
+    [Fact]
+    public void TheKeyScannerSeesTheFormsTheOldPatternMissed()
+    {
+        Assert.Equal(new[] { "a.b" }, KeyLiteralsInCalls("Loc.In(lang, \"a.b\", 5)"));                       // a variable language
+        Assert.Equal(new[] { "a.b", "a.c" }, KeyLiteralsInCalls("T(ok ? \"a.b\" : \"a.c\")"));               // a key chosen by a condition
+        Assert.Equal(new[] { "x.y" }, KeyLiteralsInCalls("Loc.T(\"x.y\", \"example.com\")"));                  // an argument that only looks like a key is not one
+        Assert.Empty(KeyLiteralsInCalls("static string T(string key) => key;"));                               // not the definition
+    }
+
     [Fact]
     public void EveryTranslationKeyWrittenInTheSourceIsRegistered()
     {
         var dir = RepoRoot();
-        var literal = new Regex("""\b(?:Loc\.)?(?:T|In)\((?:"[a-z]{2}",\s*)?"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"[,)]""");
         var registered = new HashSet<string>(Loc.Keys);
         var unknown = new List<string>();
         int seen = 0;
         foreach (var f in Directory.EnumerateFiles(Path.Combine(dir!, "src"), "*.cs", SearchOption.AllDirectories).Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
-            foreach (Match m in literal.Matches(File.ReadAllText(f)))
+            foreach (var key in KeyLiteralsInCalls(File.ReadAllText(f)))
             {
                 seen++;
-                if (!registered.Contains(m.Groups[1].Value)) unknown.Add($"{Path.GetFileName(f)}: {m.Groups[1].Value}");
+                if (!registered.Contains(key)) unknown.Add($"{Path.GetFileName(f)}: {key}");
             }
         Assert.True(seen > 150, $"only {seen} call sites matched: the pattern no longer sees the code");
         Assert.Empty(unknown);

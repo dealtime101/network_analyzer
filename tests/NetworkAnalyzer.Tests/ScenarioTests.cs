@@ -37,6 +37,8 @@ public class ScenarioTests
         var a = Diagnose.Analyze(d, new AppConfig());
         var text = Text(a);
         Assert.Contains("PC traffic: ↓", text);
+        Assert.DoesNotContain("PC traffic: ↓ —", text);                       // the download figure is a number, not a dash
+        Assert.Matches(@"PC traffic: ↓ \d", text);
         Assert.Contains("↑ — Mbps", text);
     }
 
@@ -61,7 +63,7 @@ public class ScenarioTests
         var dns = a.Hypotheses.SingleOrDefault(h => h.Id == "dns");
         Assert.NotNull(dns);                                            // used to be dismissed as soon as the cached series was missing
         Assert.Contains(dns!.Evidence, e => e.Contains("uncached") || e.Contains("cold") || e.Contains("800"));
-        Assert.Contains(dns.Limits, l => l.Contains("cached"));         // and it says that the cached series was not available
+        Assert.Contains(dns.Limits, l => System.Text.RegularExpressions.Regex.IsMatch(l, "(?<!un)cached"));   // and it says that the cached series was not available ("uncached" does not count)
         // with no DNS series at all there is still nothing to evaluate
         var none = Simulator.Make("dns", 7);
         foreach (var k in new[] { "dns:sys_hit", "dns:sys_miss", "dns:ref_miss" }) none.Series.Remove(k);

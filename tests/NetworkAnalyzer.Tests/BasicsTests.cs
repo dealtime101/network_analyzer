@@ -28,9 +28,17 @@ public class ShutdownTests
     public async Task AFailureWhileStoppingTheSessionIsReportedAndDoesNotLeakTheHost()
     {
         var (web, _) = await Server();
-        var run = Launcher.WaitAndShutDownAsync(web, () => throw new IOException("disk full"));
-        web.Lifetime.StopApplication();
-        await run.WaitAsync(TimeSpan.FromSeconds(20));        // no exception escapes
+        var err = Console.Error;
+        var captured = new StringWriter();
+        Console.SetError(captured);
+        try
+        {
+            var run = Launcher.WaitAndShutDownAsync(web, () => throw new IOException("disk full"));
+            web.Lifetime.StopApplication();
+            await run.WaitAsync(TimeSpan.FromSeconds(20));        // no exception escapes
+        }
+        finally { Console.SetError(err); }
+        Assert.Contains("disk full", captured.ToString());     // ...and the user is told why the session could not be closed
         Assert.Throws<ObjectDisposedException>(() => web.Services.GetService(typeof(Microsoft.Extensions.Hosting.IHostApplicationLifetime)));
     }
 }
@@ -108,7 +116,9 @@ public class SimulatorIsolationTests
             }
         // the full-length scenarios are untouched by the cut
         var full = Simulator.Make("bufferbloat", 7);
-        Assert.Equal(Simulator.Make("bufferbloat", 7).Phases.Select(x => (x.Name, x.T0, x.T1)), full.Phases.Select(x => (x.Name, x.T0, x.T1)));
+        // the complete schedule, written out (seconds from the start): comparing the simulator with itself would only prove it is deterministic
+        Assert.Equal(new[] { ("idle", 30.0, 40.0), ("download", 60.0, 75.0), ("recovery1", 80.0, 90.0), ("upload", 100.0, 115.0), ("recovery2", 120.0, 130.0) },
+            full.Phases.Select(x => (x.Name, x.T0 - full.Started, x.T1 - full.Started)).ToArray());
         Assert.Contains(full.Phases, ph => ph.T1 - full.Started > 120);   // the 130 s schedule is still whole
     }
 
@@ -704,10 +714,9 @@ SSID 3 : Autre
     [InlineData("192.168.0.2", false)] [InlineData("not an address", false)]
     public void OnlyARoutableIpv6AddressCountsAsGlobal(string address, bool expected) => Assert.Equal(expected, SysInfo.IsGlobalIpv6(address));
 
-    [Fact]
+    [LinuxFact]   // uses /proc to see whether the child is still alive; skipped (and said so) elsewhere
     public async Task ACommandThatTimesOutIsKilled()
     {
-        if (!OperatingSystem.IsLinux()) return;   // uses /proc to see whether the child is still alive
         var pidFile = Path.Combine(Path.GetTempPath(), "na-pid-" + Guid.NewGuid().ToString("N"));
         var started = DateTime.UtcNow;
         var output = await SysInfo.RunAsync("/bin/sh", $"-c \"echo $$ > {pidFile}; exec sleep 30\"", 700);
@@ -798,7 +807,12 @@ SSID 3 : Autre
         Assert.Equal("11:22:33:44:55:66", aps[0].Bssid);
         var n = SysInfo.NeighborsSummary(aps, 36, "11:22:33:44:55:66");
         Assert.Equal((3, 2, 1), (n.Total, n.SameChannel, n.SameChannelStrong));   // 4 / 3 / 2 with our own AP counted
-        Assert.Equal((3, 2, 1), (SysInfo.NeighborsSummary(aps, 36, "11:22:33:44:55:66".ToUpperInvariant()).Total, n.SameChannel, n.SameChannelStrong));   // case does not matter
+        // case does not matter: a BSSID with letters, given in the other case, is still our own and counted for none of the three
+        var letters = aps.Select(a => a.Bssid == "11:22:33:44:55:66" ? a with { Bssid = "aa:bb:cc:dd:ee:01" } : a).ToList();
+        var upper = SysInfo.NeighborsSummary(letters, 36, "AA:BB:CC:DD:EE:01");
+        Assert.Equal((3, 2, 1), (upper.Total, upper.SameChannel, upper.SameChannelStrong));
+        var other = SysInfo.NeighborsSummary(letters, 36, "AA:BB:CC:DD:EE:99");   // another address removes nothing
+        Assert.Equal((4, 3, 2), (other.Total, other.SameChannel, other.SameChannelStrong));
         Assert.DoesNotContain("aa:aa", Json.To(n));   // the neighbours' addresses are compared, never stored
     }
 
@@ -812,9 +826,9 @@ SSID 3 : Autre
     {
         var env = SysInfo.Summarize(new List<AdapterInfo>
         {
-            Ad("Wi-Fi", "Intel(R) Wi-Fi 6 AX201", "wifi", "Up", "192.168.0.1", "fe80::ff", new[] { "192.168.0.20" }, new[] { "2a01:cb00::5", "fe80::1" }, metric: 0),
+            Ad("Wi-Fi", "Intel(R) Wi-Fi 6 AX201", "wifi", "Up", "192.168.0.1", "fe80::ff", new[] { "192.168.0.20" }, new[] { "2a01:cb00::5", "fe80::1" }, metric: 1),
             Ad("Ethernet", "Realtek PCIe GbE", "ethernet", "Down"),
-            Ad("NordLynx", "NordLynx Tunnel", "vpn", "Up", "10.5.0.1", null, new[] { "10.5.0.2" }),
+            Ad("NordLynx", "NordLynx Tunnel", "vpn", "Up", "10.5.0.1", null, new[] { "10.5.0.2" }, metric: 0),   // a full-tunnel VPN takes the default route: it has the best metric and must still be skipped
             Ad("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter", "virtual", "Up", null, null, new[] { "172.20.0.1" }),
         });
         Assert.Equal(("Wi-Fi", "wifi", "192.168.0.1"), (env.Active!.Name, env.Active.Kind, env.Active.Gw4));
@@ -889,7 +903,8 @@ SSID 3 : Autre
         Assert.Equal("vEthernet (External Network Switch)", env.Active!.Name);
         Assert.Equal("ethernet", env.Active.Kind);
         Assert.Equal("192.168.0.1", env.Active.Gw4);
-        Assert.Contains(SysInfo.Notes(env), n => n.Contains("virtual interface") && n.Contains("Ethernet"));
+        // the note names the PHYSICAL card ("vEthernet" alone contains "Ethernet"): the quoted physical link has to be there
+        Assert.Contains(SysInfo.Notes(env), n => n.Contains("is a virtual interface") && n.Contains("the physical link would be \"Ethernet\""));
         Assert.False(env.Vpn.Active);
     }
 

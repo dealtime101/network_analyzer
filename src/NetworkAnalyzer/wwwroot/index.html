@@ -554,7 +554,9 @@ async function poll() {
     if (poll.busy) return; poll.busy = true;
     const d = await api('/api/live?since=' + live.last);
     if (d.status.sid !== live.sid) { live.sid = d.status.sid; live.series = {}; live.last = 0; poll.busy = false; return poll(); }  // new session: start from scratch
-    for (const [k, pts] of Object.entries(d.series)) { const a = live.series[k] || (live.series[k] = []); a.push(...pts); if (pts.length) live.last = Math.max(live.last, pts[pts.length - 1][0]); }
+    // a late sample (a ping failure held back for seconds) arrives after newer ones: put each series back in time order
+    for (const [k, pts] of Object.entries(d.series)) { const a = live.series[k] || (live.series[k] = []); a.push(...pts); for (let i = Math.max(1, a.length - pts.length); i < a.length; i++) if (a[i][0] < a[i - 1][0]) { a.sort((x, y) => x[0] - y[0]); break; } }
+    live.last = d.cursor;  // the server's insertion cursor, not the last measurement time
     $('#ver').textContent = 'v' + d.version; live.datadir = d.data_dir; $('#datadir').textContent = d.data_dir;
     live.targets = d.targets.length ? d.targets : live.targets; live.status = d.status; live.stats = d.stats; live.lt = d.loadtest;
     renderLive(d);

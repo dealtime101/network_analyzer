@@ -4,7 +4,9 @@ using System.Text.Json.Serialization;
 namespace NetworkAnalyzer;
 
 /// <summary>One measurement. V is null when Ok is false.</summary>
-public readonly record struct Sample(double T, double? V, bool Ok, string Info);
+/// <param name="Seq">Order of insertion in the live view (0 for a sample that is read from disk): the live reader asks for "after this number",
+/// because a late sample (a ping failure held back 8 s) carries a measurement time in the past.</param>
+public readonly record struct Sample(double T, double? V, bool Ok, string Info, long Seq = 0);
 
 public sealed class Target
 {

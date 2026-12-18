@@ -2055,6 +2055,21 @@ public class RecorderTests
     }
 
     [Fact]
+    public async Task ASampleEmittedLateWithAnEarlierTimeIsStillDeliveredToALiveReader()   // NET600.48
+    {
+        var rec = new Recorder(new SessionStore(Tmp.Dir()));
+        rec.Start(new EnvInfo(), new List<Target>(), 1);
+        rec.Emit("ping:gateway", 5, true, "", 100.0);
+        rec.LiveSince(0, out var cursor);                      // the reader has seen up to here
+        rec.Emit("ping:gateway", 6, true, "", 110.0);
+        rec.Emit("ping:gateway", null, false, "timeout", 104.0);   // a failure held back for several seconds: measured before the 110 s sample
+        var next = rec.LiveSince(cursor, out var cursor2)["ping:gateway"];
+        Assert.Equal(new[] { 110.0, 104.0 }, next.Select(s => (double)s[0]!).ToArray());   // red before: a time cursor (T > 110) lost the 104 s failure
+        Assert.Empty(rec.LiveSince(cursor2)["ping:gateway"]);
+        await rec.StopAsync();
+    }
+
+    [Fact]
     public async Task AFailedTraceNeverPreventsTheSessionFromBeingFinalised()
     {
         var store = new SessionStore(Tmp.Dir());

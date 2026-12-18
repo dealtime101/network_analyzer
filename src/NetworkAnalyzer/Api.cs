@@ -159,11 +159,13 @@ public static class Api
             }
             if (path == "/api/live")
             {
-                double since = ParseDouble(q.GetValueOrDefault("since"), 0);
+                // `since` is the cursor of the previous answer (insertion order), not a time
+                long since = long.TryParse(q.GetValueOrDefault("since"), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var sc) ? sc : 0;
+                var series = rec.LiveSince(since, out var cursor);
                 return new
                 {
                     now = Clock.Now(), status = rec.Status(), stats = rec.Running ? rec.LiveStats(60) : new Dictionary<string, LiveTarget>(),
-                    series = rec.LiveSince(since), loadtest = app.Load?.Status(), targets = rec.Targets, version = AppVersion.Semver, data_dir = app.Store.DataDir,
+                    series, cursor, loadtest = app.Load?.Status(), targets = rec.Targets, version = AppVersion.Semver, data_dir = app.Store.DataDir,
                 };
             }
             if (path == "/api/config")

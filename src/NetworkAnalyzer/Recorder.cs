@@ -60,6 +60,7 @@ public sealed class Recorder : IDisposable
     readonly SessionStore store;
     readonly object gate = new();
     readonly Dictionary<string, List<Sample>> live = new();
+    long liveSeq;   // last insertion number handed out (under gate); never reset, so a cursor from an earlier session only ever returns too much
     readonly Dictionary<string, TargetState> targetState = new();
     readonly List<string> notes = new();
     readonly List<Phase> phases = new();
@@ -156,7 +157,7 @@ public sealed class Recorder : IDisposable
         {
             if (ct.IsCancellationRequested) return;
             if (!live.TryGetValue(series, out var l)) live[series] = l = new List<Sample>();
-            l.Add(new Sample(tt, value, ok, info));
+            l.Add(new Sample(tt, value, ok, info, ++liveSeq));
             if (l.Count > LiveMax) l.RemoveRange(0, l.Count - LiveMax);
             w = writer;
         }
@@ -616,11 +617,18 @@ public sealed class Recorder : IDisposable
     }
 
     // ------------------------------------------------------------------ reading for the UI
-    public Dictionary<string, List<object?[]>> LiveSince(double since)
+    /// <summary>The live samples inserted after <paramref name="after"/> (0 = all), and the cursor to ask from next time. By order of insertion, not
+    /// by measurement time: a sample that is emitted late carries an earlier time and would be skipped by a time cursor.</summary>
+    public Dictionary<string, List<object?[]>> LiveSince(long after, out long cursor)
     {
         lock (gate)
-            return live.ToDictionary(kv => kv.Key, kv => kv.Value.Where(s => s.T > since).Select(s => new object?[] { s.T, s.V, s.Ok ? 1 : 0, s.Info }).ToList());
+        {
+            cursor = liveSeq;
+            return live.ToDictionary(kv => kv.Key, kv => kv.Value.Where(s => s.Seq > after).Select(s => new object?[] { s.T, s.V, s.Ok ? 1 : 0, s.Info }).ToList());
+        }
     }
+
+    public Dictionary<string, List<object?[]>> LiveSince(long after) => LiveSince(after, out _);
 
     public Dictionary<string, LiveTarget> LiveStats(double seconds = 60)
     {

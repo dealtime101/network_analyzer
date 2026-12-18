@@ -133,7 +133,8 @@ public static partial class Loc
         Add("err.invalid_qos_value", "Invalid QoS type, unit or SQM answer.", "Type de QoS, unité ou réponse SQM invalide.");
 
         // ---- default labels
-        Add("label.auto_mark", "Auto (\"I'm lagging now\")", "Auto (« Je lag maintenant »)");
+        Add("label.continuous", "Continuous monitoring", "Surveillance continue");
+        Add("label.auto_mark","Auto (\"I'm lagging now\")", "Auto (« Je lag maintenant »)");
         Add("label.saturation_test", "Saturation test", "Test de saturation");
 
         // ---- recorder notes (stored as codes, translated when shown)

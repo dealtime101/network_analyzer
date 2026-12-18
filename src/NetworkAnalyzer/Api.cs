@@ -215,7 +215,9 @@ public static class Api
 
         switch (path)
         {
-            case "/api/session/start": return new { sid = app.StartSession(body) };
+            case "/api/session/start":
+                await app.Continuous.YieldToManualAsync();   // a continuous segment would hold the recorder: it stops, the user's own session takes over
+                return new { sid = app.StartSession(body) };
             case "/api/session/stop": return new { sid = await app.StopSessionAsync() };
             case "/api/mark": return app.Mark(body["note"] is JsonValue nv && nv.TryGetValue<string>(out var note) ? note : null);
             case "/api/loadtest/start": return new { estimate = app.StartLoadtest(body) };

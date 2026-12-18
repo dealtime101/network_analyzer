@@ -197,6 +197,8 @@ public sealed class SessionMeta
     public WifiNeighbors? WifiNeighbors { get; set; }
     public LoadMeta? Loadtest { get; set; }
     public Metrics? Metrics { get; set; }
+    /// <summary>One segment of the continuous monitoring (see <see cref="ContinuousMonitor"/>): the only sessions that are deleted by themselves.</summary>
+    public bool Continuous { get; set; }
 }
 
 public sealed class SessionData

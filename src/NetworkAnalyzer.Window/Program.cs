@@ -22,6 +22,38 @@ static class Program
         var view = new WebView2 { Dock = DockStyle.Fill };
         var form = new HotkeyForm { Text = $"Network Analyzer {AppVersion.Display}", Width = Math.Min(1280, Screen.PrimaryScreen!.WorkingArea.Width), Height = Math.Min(860, Screen.PrimaryScreen!.WorkingArea.Height), StartPosition = FormStartPosition.CenterScreen };
         form.Controls.Add(view);
+        // Continuous monitoring (settings): segments recorded back to back while the window lives in the notification area.
+        using var stop = new CancellationTokenSource();
+        _ = app.Continuous.RunAsync(stop.Token);
+        bool quitting = false;
+        using var tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "Network Analyzer" };
+        var menu = new ContextMenuStrip();
+        void ShowForm() { form.Show(); form.WindowState = FormWindowState.Normal; form.Activate(); }
+        menu.Items.Add("Open", null, (_, _) => ShowForm());
+        var pauseItem = new ToolStripMenuItem("Pause continuous monitoring");
+        pauseItem.Click += async (_, _) =>
+        {
+            try { await app.Continuous.SetPausedAsync(!app.Continuous.Paused); }
+            catch (Exception e) { MessageBox.Show($"Could not change the monitoring: {e.Message}", "Network Analyzer"); }
+        };
+        menu.Items.Add(pauseItem);
+        menu.Items.Add("Quit", null, (_, _) => { quitting = true; form.Close(); });
+        tray.ContextMenuStrip = menu;
+        tray.DoubleClick += (_, _) => ShowForm();
+        // the icon shows the state; closing the window only hides it while the continuous monitoring is on, "Quit" in the icon's menu really ends it
+        using var refresh = new System.Windows.Forms.Timer { Interval = 3000 };
+        refresh.Tick += (_, _) =>
+        {
+            bool on = app.Config.Load().ContinuousEnabled;
+            tray.Visible = on;
+            pauseItem.Text = app.Continuous.Paused ? "Resume continuous monitoring" : "Pause continuous monitoring";
+            tray.Text = !on ? "Network Analyzer" : app.Continuous.Paused ? "Network Analyzer - monitoring paused" : app.Continuous.Recording ? "Network Analyzer - monitoring" : "Network Analyzer - waiting";
+        };
+        refresh.Start();
+        form.FormClosing += (_, e) =>
+        {
+            if (!quitting && e.CloseReason == CloseReason.UserClosing && app.Config.Load().ContinuousEnabled) { e.Cancel = true; form.Hide(); }
+        };
         // The shortcut marks a lag whatever application has the focus (a game in full screen): no Alt+Tab, the traceroute starts during the problem.
         form.OnHotkey = () =>
         {
@@ -63,6 +95,8 @@ static class Program
             }
         };
         Application.Run(form);
+        stop.Cancel();
+        tray.Visible = false;
         // Closing the window ends the running measurement cleanly, like Ctrl+C on the console build.
         try { app.StopSessionAsync().GetAwaiter().GetResult(); }
         catch (Exception e) { MessageBox.Show($"Closing the running session failed: {e.Message}", "Network Analyzer"); }

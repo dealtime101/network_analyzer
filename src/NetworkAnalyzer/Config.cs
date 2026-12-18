@@ -65,6 +65,11 @@ public sealed class AppConfig
     /// <summary>The global shortcut that marks a lag from the windowed version, whatever application has the focus (see <see cref="Hotkey"/>).
     /// Empty = no shortcut. Read when the window starts.</summary>
     public string MarkHotkey { get; set; } = Hotkey.Default;
+    /// <summary>Continuous monitoring (desktop window): one-hour segments recorded back to back, the oldest ones deleted past these limits.
+    /// A segment holding a marked lag is kept.</summary>
+    public bool ContinuousEnabled { get; set; }
+    public int ContinuousKeepHours { get; set; } = 48;
+    public int ContinuousMaxMb { get; set; } = 500;
 }
 
 /// <summary>Write-then-rename that survives a power cut: the data is forced to disk BEFORE the rename makes it the real file,

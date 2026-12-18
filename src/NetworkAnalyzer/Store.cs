@@ -123,6 +123,14 @@ public sealed class SessionStore
         return res.OrderByDescending(h => h.Id).ToList();
     }
 
+    /// <summary>Bytes the session takes on disk (journal and header).</summary>
+    public long SizeOf(int id)
+    {
+        long n = 0;
+        foreach (var p in new[] { LinesPath(id), MetaPath(id) }) { try { if (File.Exists(p)) n += new FileInfo(p).Length; } catch (IOException) { } }
+        return n;
+    }
+
     public void Delete(int id)
     {
         // measurements first, header last: if the journal is locked the delete throws with the session still listed, and can be retried

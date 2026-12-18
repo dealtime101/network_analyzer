@@ -85,7 +85,10 @@ public sealed class App
         Store = new SessionStore(dataDir);
         Config = new ConfigStore(Store.DataDir);
         Rec = new Recorder(Store);
+        Continuous = new ContinuousMonitor(this);
     }
+
+    public ContinuousMonitor Continuous { get; }
 
     // ------------------------------------------------------------------ environment
     public EnvInfo GetEnv(bool refresh = false)
@@ -394,6 +397,15 @@ public sealed class App
                     }
                     c.GatewayOverride = v;
                 }
+            }
+            if (body.ContainsKey("continuous_enabled"))
+                c.ContinuousEnabled = body["continuous_enabled"] is JsonValue cv && cv.TryGetValue<bool>(out var on) ? on : throw new ApiException(Loc.T("err.invalid_number"));
+            foreach (var (k, lo, hi) in new[] { ("continuous_keep_hours", 1, 720), ("continuous_max_mb", 50, 100_000) })
+            {
+                if (body[k] is null) continue;   // absent or empty: unchanged
+                var n = Num(body[k]);
+                if (n is not { } nv || nv != Math.Floor(nv) || nv < lo || nv > hi) throw new ApiException(Loc.T("err.invalid_number"));
+                if (k == "continuous_keep_hours") c.ContinuousKeepHours = (int)nv; else c.ContinuousMaxMb = (int)nv;
             }
             if (body.ContainsKey("mark_hotkey"))
             {

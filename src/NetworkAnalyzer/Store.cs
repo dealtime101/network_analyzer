@@ -47,6 +47,13 @@ public sealed class SessionStore
         DataDir = dataDir ?? DefaultDataDir();
         dir = Path.Combine(DataDir, "sessions");
         Directory.CreateDirectory(dir);
+        // leftovers of an import that was killed (or whose cleanup failed): a day old is no import in progress
+        try
+        {
+            foreach (var f in Directory.GetFiles(dir, "import-*.tmp"))
+                if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) File.Delete(f);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     string MetaPath(int id) => Path.Combine(dir, $"{id}.meta.json");
@@ -192,7 +199,9 @@ public sealed class SessionStore
             }
         }
         catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }
-        int id = Create(h);
+        int id;
+        try { id = Create(h); }
+        catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }   // full disk, access denied: the finished temporary file must not stay behind, invisible
         try { File.Move(tmp, LinesPath(id), true); }   // the empty file Create reserved is ours: replaced by the finished one
         catch { try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Delete(id); throw; }   // a write failure must not leave an empty session listed with the full header
         return id;

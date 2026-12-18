@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace NetworkAnalyzer;
 
@@ -22,14 +23,19 @@ public static class Launcher
         catch (System.Text.Json.JsonException) { return false; }
     }
 
-    /// <summary>Waits for the host's own shutdown (Ctrl+C, SIGTERM, closing the console window), then closes the running
-    /// session and releases the host. WaitForShutdownAsync already stops the host itself, so there is no second stop here; the
+    /// <summary>Waits for the host's own shutdown (Ctrl+C, SIGTERM, which Windows also raises when the console window is closed), then closes the running
+    /// session and releases the host. The host's console lifetime does not listen to SIGHUP (terminal closed on Linux and macOS), so it is registered here
+    /// and turned into the same orderly stop. WaitForShutdownAsync already stops the host itself, so there is no second stop here; the
     /// session is closed whatever happens, and a failure while doing so is reported, not thrown.</summary>
     public static async Task WaitAndShutDownAsync(Microsoft.AspNetCore.Builder.WebApplication web, Func<Task> stopSession)
     {
+        PosixSignalRegistration? hup = null;
+        try { hup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, ctx => { ctx.Cancel = true; web.Lifetime.StopApplication(); }); }
+        catch (Exception e) when (e is PlatformNotSupportedException or ArgumentException) { }   // no SIGHUP on this platform: the host's own signals remain
         try { await web.WaitForShutdownAsync(); }
         finally
         {
+            hup?.Dispose();
             try { await stopSession(); }
             catch (Exception e) { Console.Error.WriteLine($"[shutdown] closing the running session failed: {e.Message}"); }
             finally { await web.DisposeAsync(); }

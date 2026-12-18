@@ -735,6 +735,21 @@ public class StoreTests
     }
 
     [Fact]
+    public void StaleImportTemporaryFilesAreRemovedAtStartButARecentOneIsKept()   // NET600.78
+    {
+        var dir = Tmp.Dir();
+        var sessions = Path.Combine(dir, "sessions");
+        Directory.CreateDirectory(sessions);
+        var old = Path.Combine(sessions, "import-old.tmp");
+        var recent = Path.Combine(sessions, "import-recent.tmp");
+        File.WriteAllText(old, "x"); File.WriteAllText(recent, "x");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
+        _ = new SessionStore(dir);
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(recent));   // may belong to an import running right now
+    }
+
+    [Fact]
     public void SaveCompleteStoresANonFiniteValueAsNullLikeTheLiveWriter()   // NET600.82
     {
         var store = new SessionStore(Tmp.Dir());

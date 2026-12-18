@@ -305,9 +305,11 @@ public class LoadTestTests
         var lt = new LoadTest(NewRec(), Cfg("http://127.0.0.1:1", 600, 200));
         lt.Start();
         await lt.Task!.WaitAsync(TimeSpan.FromSeconds(40));
-        Assert.Equal("done", lt.State);
+        Assert.Equal("error", lt.State);   // NET600.23: every stream gave up, so the test ends as a failure (and early), not as "done" with zero rates
         Assert.NotNull(lt.Status().Results[1].Errors);
+        Assert.NotNull(lt.Status().Results[1].Error);
         Assert.Equal(0, lt.Status().Results[1].Bytes);
+        Assert.Equal(2, lt.Status().Results.Count);   // idle, then the failed download: the next phases are not run
     }
 
     [Fact]

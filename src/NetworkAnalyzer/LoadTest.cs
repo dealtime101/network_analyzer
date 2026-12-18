@@ -222,7 +222,7 @@ public sealed class LoadTest : IDisposable
         while (!Stopped(cap, bytes, ct))
         {
             // every stream gave up (5 failures each: refused requests, network down): nothing more will be measured, stop waiting for the deadline
-            try { var tick = Task.Delay(1000, ct); if (await Task.WhenAny(tick, allDone) == allDone) break; await tick; } catch (OperationCanceledException) { break; }
+            try { var tick = Task.Delay(1000, ct); if (await Task.WhenAny(tick, allDone) == allDone && !Stopped(cap, bytes, ct)) break; await tick; }  // a cap reached ends the streams too: that one still gets its last sample catch (OperationCanceledException) { break; }
             double now = sw.Elapsed.TotalSeconds;
             long n = Interlocked.Read(ref bytes.N);
             double bps = (n - lastN) * 8 / Math.Max(1e-6, now - lastT);

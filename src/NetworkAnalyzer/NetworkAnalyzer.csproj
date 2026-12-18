@@ -13,8 +13,10 @@
                  and Teredo no longer listed as interfaces/VPN, traceroute times measured (Windows reports 0 for TTL-expired replies),
                  traffic read from one interface instead of a sum;
          1.1.0 = English code base (identifiers, JSON keys, stored values), bilingual EN/FR interface with English by default,
-                 server texts built through the localization tables, session files hold no translated text. -->
-    <Version>1.1.0</Version>
+                 server texts built through the localization tables, session files hold no translated text;
+         1.2.0 = audit 600: hardening and fixes (see CHANGELOG.md), plus nine features: global shortcut, automatic traceroute, trends,
+                 continuous monitoring, evidence file, anonymised export, guided experiments, two-PC saturation test, profiles. -->
+    <Version>1.2.0</Version>
     <!-- Invariant culture everywhere: "." decimals in the JSON, CSV and HTML whatever the Windows language. -->
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

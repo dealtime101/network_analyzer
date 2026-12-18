@@ -23,6 +23,15 @@ public class InvariantTests
     }
 
     [Fact]
+    public void SlowOrFailingDnsDuringALocalOutageIsNotBlamedOnDns()
+    {
+        // NET600.118: the simulated DNS suffers from the gateway outage like the pings; the diagnosis must still point at the network, not the resolver
+        var d = Simulator.Make("wired_router");
+        Assert.Contains(d.S("dns:sys_hit"), s => !s.Ok);
+        Assert.DoesNotContain(ScenarioTests.Run("wired_router").Hypotheses, h => h.Id == "dns");
+    }
+
+    [Fact]
     public void NeverPresentsHypothesisAsConfirmedCause()
     {
         // wording that would present a hypothesis as a fact, in each language (the cautious "not confirmed causes" sentence is plural, so it is not matched)

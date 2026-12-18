@@ -347,7 +347,7 @@ public sealed class Recorder : IDisposable
             var sw = Stopwatch.StartNew();
             double next = 0, last = Clock.Now();
             IPAddress? addr = null;
-            double resolvedAt = 0;
+            double resolvedAt = 0, lastTcpTry = 0;
             var state = new TargetState { Mode = "icmp" };
             lock (gate) targetState[tg.Id] = state;
             while (!ct.IsCancellationRequested)
@@ -388,6 +388,7 @@ public sealed class Recorder : IDisposable
                                 lock (gate) { state.Mode = "tcp"; state.Port = port; }
                             }
                             else lock (gate) state.NoResponse = true;
+                            lastTcpTry = t;
                             foreach (var (ft, _) in pending) Emit(name, null, false, "icmp_no_reply", ft, ct);
                             pending.Clear();
                         }
@@ -397,6 +398,17 @@ public sealed class Recorder : IDisposable
                 {
                     if (r.Ok) lock (gate) state.NoResponse = false;
                     Emit(name, r.Ms, r.Ok, r.Info, t, ct);
+                    // ICMP filtered and the single TCP try failed (network cut at the start, one timeout): try again every 30 s instead of staying on ICMP for good
+                    bool noReply; lock (gate) noReply = state.NoResponse;
+                    if (mode == "icmp" && !r.Ok && noReply && tg.TcpPort is int rp && t - lastTcpTry >= 30)
+                    {
+                        lastTcpTry = t;
+                        if ((await Probes.TcpAsync(tg.Host, rp)).Ok)
+                        {
+                            mode = "tcp";
+                            lock (gate) { state.Mode = "tcp"; state.Port = rp; state.NoResponse = false; }
+                        }
+                    }
                 }
                 next += Interval;
                 double wait = next - sw.Elapsed.TotalSeconds;

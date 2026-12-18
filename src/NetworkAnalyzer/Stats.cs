@@ -55,7 +55,9 @@ public static class Stats
         var list = samples as IList<Sample> ?? samples.ToList();
         var steps = new List<double>();
         for (int i = 1; i < list.Count; i++) steps.Add(list[i].T - list[i - 1].T);
-        double maxStep = steps.Count > 0 ? 3 * (Median(steps.Where(d => d > 0)) ?? 1.0) : double.MaxValue;
+        // with 1 or 2 steps the median IS (or is dragged by) the hole itself, which then could never be told apart: the smallest step stands for the usual one
+        var pos = steps.Where(d => d > 0).ToList();
+        double maxStep = steps.Count == 0 ? double.MaxValue : 3 * (pos.Count == 0 ? 1.0 : pos.Count < 3 ? pos.Min() : Median(pos) ?? 1.0);
         double? prev = null;
         double prevT = 0, sum = 0;
         int count = 0;

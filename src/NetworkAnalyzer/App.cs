@@ -288,11 +288,18 @@ public sealed class App
 
     public object Compare(JsonObject body)
     {
-        var byId = Sessions().ToDictionary(s => s.Id, s => s.Metrics ?? new Metrics());
-        List<Metrics> Group(string k) => (body[k] as JsonArray ?? new JsonArray()).Select(n => (int?)Num(n)).Where(i => i.HasValue && byId.ContainsKey(i.Value)).Select(i => byId[i!.Value]).ToList();
+        // a session without metrics (still running, unreadable) is not a session to compare: it must not raise n_a / n_b with an empty record
+        var byId = Sessions().Where(s => s.Metrics != null).ToDictionary(s => s.Id, s => s.Metrics!);
+        var skipped = new List<int>();
+        List<Metrics> Group(string k)
+        {
+            var ids = (body[k] as JsonArray ?? new JsonArray()).Select(n => (int?)Num(n)).Where(i => i.HasValue).Select(i => i!.Value).ToList();
+            skipped.AddRange(ids.Where(i => !byId.ContainsKey(i)));
+            return ids.Where(byId.ContainsKey).Select(i => byId[i]).ToList();
+        }
         var a = Group("a");
         var b = Group("b");
-        return new Dictionary<string, object> { ["rows"] = Diagnose.Compare(a, b), ["n_a"] = a.Count, ["n_b"] = b.Count };
+        return new Dictionary<string, object> { ["rows"] = Diagnose.Compare(a, b), ["n_a"] = a.Count, ["n_b"] = b.Count, ["skipped"] = skipped.Distinct().ToList() };
     }
 
     public void DeleteOrLabel(int sid, string action, JsonObject body)

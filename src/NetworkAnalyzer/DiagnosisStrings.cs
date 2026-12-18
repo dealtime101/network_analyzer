@@ -129,7 +129,8 @@ public static partial class Loc
         Add("dnsr.ev.fail", "Resolution failures: {0}% ({1} of {2}) on the configured DNS.", "Échecs de résolution : {0} % ({1} sur {2}) sur le DNS configuré.");
         Add("dnsr.ev.slow", "Slow resolution (common names): median {0}.", "Résolution lente (noms courants) : médiane {0}.");
         Add("dnsr.ev.peaks", "Resolution spikes: p95 {0}, max {1}.", "Pics de résolution : p95 {0}, max {1}.");
-        Add("dnsr.ev.cold", "Slow cold resolution: median {0}.", "Résolution à froid lente : médiane {0}.");
+        Add("dnsr.ev.cold_fail", "Failures on uncached resolutions: {0}% ({1} of {2}).", "Échecs sur les résolutions hors cache : {0} % ({1} sur {2}).");
+        Add("dnsr.ev.cold","Slow cold resolution: median {0}.", "Résolution à froid lente : médiane {0}.");
         Add("dnsr.ev.ref", "The public resolver 1.1.1.1 resolves cold names much faster ({0}) than your DNS ({1}).", "Le résolveur public 1.1.1.1 résout à froid bien plus vite ({0}) que votre DNS ({1}).");
         Add("dnsr.counter.fast", "Fast, reliable DNS: median {0}, failures {1}%.", "DNS rapide et fiable : médiane {0}, échecs {1} %.");
         Add("dnsr.action", "Try another resolver (1.1.1.1, 9.9.9.9 or 8.8.8.8) in Windows' network settings.", "Essayer un autre résolveur (1.1.1.1, 9.9.9.9 ou 8.8.8.8) dans les réglages réseau de Windows.");

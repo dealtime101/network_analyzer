@@ -140,7 +140,8 @@ public static partial class Loc
         Add("mark.roam", "Wi-Fi access point change (roaming): brief drop possible.", "Changement de point d'accès Wi-Fi (itinérance) : micro-coupure possible.");
 
         // ---- environment notes (derived from the stored adapters)
-        Add("env.multiple", "Several interfaces have a gateway ({0}): the highest-priority one is measured ({1}).", "Plusieurs interfaces avec passerelle ({0}) : la plus prioritaire est mesurée ({1}).");
+        Add("env.active_uncertain", "The system did not say which of these interfaces carries Internet traffic: {0} was taken first, check that it is the one you use.", "Le système n'indique pas laquelle de ces interfaces porte le trafic Internet : {0} est prise en premier, vérifiez que c'est bien celle que vous utilisez.");
+        Add("env.multiple","Several interfaces have a gateway ({0}): the highest-priority one is measured ({1}).", "Plusieurs interfaces avec passerelle ({0}) : la plus prioritaire est mesurée ({1}).");
         Add("env.vpn", "VPN detected ({0}): Internet measurements may go through the tunnel; the measured gateway is the physical interface's.", "VPN détecté ({0}) : les mesures Internet passent peut-être par le tunnel ; la passerelle mesurée est celle de l'interface physique.");
         Add("env.noactive", "No active connection with a gateway detected.", "Aucune connexion active avec passerelle détectée.");
         Add("env.bridged", "\"{0}\" is a virtual interface (Hyper-V bridge / virtual machine): the physical link would be \"{1}\" ({2}), the link type is deduced from it.", "« {0} » est une interface virtuelle (pont Hyper-V / machine virtuelle) : la liaison physique serait « {1} » ({2}), le type de liaison en est déduit.");

@@ -222,14 +222,15 @@ public sealed class LoadTest : IDisposable
         while (!Stopped(cap, bytes, ct))
         {
             // every stream gave up (5 failures each: refused requests, network down): nothing more will be measured, stop waiting for the deadline
-            try { var tick = Task.Delay(1000, ct); if (await Task.WhenAny(tick, allDone) == allDone && !Stopped(cap, bytes, ct)) break; await tick; } catch (OperationCanceledException) { break; }  // a cap reached ends the streams too: that one still gets its last sample
+            // The streams also end when the volume cap is reached: the wait is cut short at that instant, and the partial interval is sampled below with the real elapsed time
+            try { var tick = Task.Delay(1000, ct); if (await Task.WhenAny(tick, allDone) == allDone) break; await tick; } catch (OperationCanceledException) { break; }
             double now = sw.Elapsed.TotalSeconds;
             long n = Interlocked.Read(ref bytes.N);
             double bps = (n - lastN) * 8 / Math.Max(1e-6, now - lastT);
+            if (lastT >= WarmupS) rates.Add(bps);   // the interval must START after the ramp-up: one that straddles it still holds the slow start
             lastN = n; lastT = now; current = bps;
             rec.Emit(series, bps, true);
             all.Add(bps);
-            if (now >= WarmupS) rates.Add(bps);
         }
         // the workers ended before the deadline, the cap or a cancellation: they all gave up, so the phase measured a failure and not the line (read before the phase is cancelled below)
         bool gaveUp = !Stopped(cap, bytes, ct) && allDone.IsCompleted;
@@ -243,7 +244,9 @@ public sealed class LoadTest : IDisposable
         {
             double bps = (total - lastN) * 8 / tail;
             all.Add(bps);
-            if (elapsed >= WarmupS && tail >= 0.5) rates.Add(bps);
+            current = bps;
+            rec.Emit(series, bps, true);
+            if (lastT >= WarmupS && tail >= 0.5) rates.Add(bps);
         }
         phaseCts.Cancel();  // streams stop by themselves: deadline, volume cap or cancellation
         try { await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(6)); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }

@@ -222,7 +222,7 @@ public static class Th
     public const double BloatMinMbps = 1.0, BloatWarmupS = 3;
     public const double DnsMedMs = 100.0, DnsP95Ms = 300.0, DnsMissMedMs = 300.0, DnsFailPct = 2.0;
     public const double BgDownMbps = 3.0, BgUpMbps = 1.0, BgIdleMbps = 1.0, BgSpikeRatio = 3.0;
-    public const double SatRatio = 0.8, BusyMbps = 5.0;
+    public const double SatRatio = 0.8, BusyMbps = 5.0, BusyPeakFactor = 4.0;
     public const int MaxEpisodes = 40, EpisodeGapS = 8, EpisodeMinEvents = 3, IncidentBeforeS = 45, IncidentAfterS = 30, MinSamples = 60;
 
     public static Dictionary<string, object> AsDictionary() => new()
@@ -232,7 +232,7 @@ public static class Th
         ["bloat_delta_ms"] = BloatDeltaMs.Select(b => new[] { b.Lim, b.Score }).ToList(), ["bloat_min_mbps"] = BloatMinMbps, ["bloat_warmup_s"] = BloatWarmupS,
         ["dns_med_ms"] = DnsMedMs, ["dns_p95_ms"] = DnsP95Ms, ["dns_miss_med_ms"] = DnsMissMedMs, ["dns_fail_pct"] = DnsFailPct,
         ["bg_down_mbps"] = BgDownMbps, ["bg_up_mbps"] = BgUpMbps, ["bg_idle_mbps"] = BgIdleMbps, ["bg_spike_ratio"] = BgSpikeRatio,
-        ["sat_ratio"] = SatRatio, ["busy_mbps"] = BusyMbps, ["episode_gap_s"] = EpisodeGapS, ["episode_min_events"] = EpisodeMinEvents,
+        ["sat_ratio"] = SatRatio, ["busy_mbps"] = BusyMbps, ["busy_peak_factor"] = BusyPeakFactor, ["episode_gap_s"] = EpisodeGapS, ["episode_min_events"] = EpisodeMinEvents,
         ["incident_before_s"] = IncidentBeforeS, ["incident_after_s"] = IncidentAfterS, ["min_samples"] = MinSamples,
     };
 }
@@ -271,6 +271,11 @@ public sealed class Ctx
             T[tg.Id] = new TargetCtx { Tg = tg, Raw = raw, Calm = calm, Stats = Stats.Rtt(calm), State = Diagnose.TargetState(raw), Base = ok.Count > 0 ? Stats.Median(ok) : null };
         }
         var gw = T.GetValueOrDefault("gateway");
+        // a gateway that answers while every Internet target stayed silent all session is an upstream outage, not targets that "do not reply":
+        // they stay in the analysis, with all their samples failed
+        var inetAll = T.Values.Where(x => x.Tg.Role == "internet").ToList();
+        if (gw != null && gw.State != "no_response" && inetAll.Count > 0 && inetAll.All(x => x.State == "no_response"))
+            foreach (var x in inetAll) x.State = "ok";
         Gw = gw != null && gw.State != "no_response" ? gw : null;
         Inet = T.Values.Where(x => x.Tg.Role == "internet" && x.State != "no_response").ToList();
         Link = string.IsNullOrEmpty(data.Link) ? "unknown" : data.Link;
@@ -345,7 +350,11 @@ public static partial class Diagnose
         return samples.Count(s => Degraded(s, limit)) >= Math.Max(3, 0.1 * samples.Count);
     }
 
-    public static bool PcBusy(WindowFacts f) => (f.NetDownMax ?? 0) >= Th.BusyMbps || (f.NetUpMax ?? 0) >= Th.BusyMbps;
+    /// <summary>The PC is busy when its traffic is sustained (the window's median reaches the threshold) or bursts well above it:
+    /// a single short peak of a few Mbps (a web page, a video chunk) is normal use and must not clear the ISP.</summary>
+    public static bool PcBusy(WindowFacts f)
+        => (f.NetDownMed ?? 0) >= Th.BusyMbps || (f.NetUpMed ?? 0) >= Th.BusyMbps
+        || (f.NetDownMax ?? 0) >= Th.BusyMbps * Th.BusyPeakFactor || (f.NetUpMax ?? 0) >= Th.BusyMbps * Th.BusyPeakFactor;
 
     static string KindOf(Target t) => t.Role == "gateway" ? "gateway" : "internet";
 
@@ -482,7 +491,8 @@ public static partial class Diagnose
             });
         }
         cx.EpisodesDropped = Math.Max(0, episodes.Count - Th.MaxEpisodes);
-        items.AddRange(episodes.Take(Th.MaxEpisodes));
+        // over the cap, keep the longest episodes, not the oldest: an evening outage must not be dropped for 40 small morning ones
+        items.AddRange(episodes.Count <= Th.MaxEpisodes ? episodes : episodes.OrderByDescending(e => e.T1 - e.T0).Take(Th.MaxEpisodes));
         return items.OrderBy(i => i.T).ToList();
     }
 
@@ -710,7 +720,9 @@ public static partial class Diagnose
         h.NextTest = T("sat.next");
         double? Capacity(string d, double? plan)
         {
-            double? measured = bloat?.Directions.GetValueOrDefault(d)?.Mbps;
+            // only a valid saturation phase measures the line: a 0.3 Mbps phase (slow server, aborted test) is not its capacity
+            var dir = bloat?.Directions.GetValueOrDefault(d);
+            double? measured = dir is { Valid: true } ? dir.Mbps : null;
             return plan is > 0 ? plan : measured is > 0 ? measured : null;
         }
         var cap = new Dictionary<string, double?> { ["down"] = Capacity("down", cfg.PlanDownMbps), ["up"] = Capacity("up", cfg.PlanUpMbps) };
@@ -816,13 +828,14 @@ public static partial class Diagnose
             h.Score = Math.Min(h.Score, Math.Max(1.0, h.Score - 2));
             h.Limits.Add(T("isp.limit_partial_local"));
         }
+        var scoredSteps = new HashSet<(int, string?)>();
         foreach (var tr in cx.D.Traces)
         {
             var a = tr.Data.Analysis;
             if (a is null) continue;
             if (a.Step != null)
             {
-                h.Score += 2;
+                if (scoredSteps.Add((a.Step.Hop, a.Step.Ip))) h.Score += 2;   // the same latency step seen by several traces is one clue, not several; each trace stays as evidence
                 h.Evidence.Add(T("isp.ev.trace_step", tr.Target, F0(a.Step.FromMs), F0(a.Step.ToMs), a.Step.Hop, a.Step.Ip ?? T("isp.unknown_ip")));
             }
             if (a.IntermediateLoss.Count > 0 && !(a.DestLossPct is > 0))
@@ -872,6 +885,11 @@ public static partial class Diagnose
         {
             h.Score += 2;
             h.Evidence.Add(T("dnsr.ev.cold", FmtMs(miss.Median)));
+        }
+        if (miss != null && miss.N >= 3 && miss.LossPct >= Th.DnsFailPct)   // the timeline already files these windows under "dns" (DnsMissBad)
+        {
+            h.Score += 2;
+            h.Evidence.Add(T("dnsr.ev.cold_fail", F1(miss.LossPct), miss.Lost, miss.N));
         }
         if (rf?.Median != null && miss?.Median != null && rf.Median < 0.5 * miss.Median && miss.Median - rf.Median >= 80)
         {
@@ -943,7 +961,7 @@ public static partial class Diagnose
             h.Score += 1;
             h.Evidence.Add(T("bg.ev.hot", hot, G(Th.BusyMbps)));
         }
-        if (h.Score == 0) h.Counter.Add(T("bg.counter.low", F2(md), F2(mu)));
+        if (h.Score < 2) h.Counter.Add(T("bg.counter.low", F2(md), F2(mu)));   // below the display threshold (2) the hypothesis is listed among the unlikely ones, with this reason
         h.Actions = new() { T("bg.action") };
         return h;
     }

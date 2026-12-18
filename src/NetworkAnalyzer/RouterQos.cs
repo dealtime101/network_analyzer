@@ -106,6 +106,8 @@ public static class RouterQos
                 Add(worstDelta >= 30 ? "warning" : "info", Loc.T("router.limit_noeffect", Cap(d), G(l), src, F0(rf)));
             else if (qos != true)  // saved but not known to be applied: the numbers can be compared, their effect on the traffic cannot be claimed
                 Add("info", Loc.T("router.limit_unapplied", Cap(d), G(l), F0(ratio * 100), src, Loc.T(qos == false ? "router.qos_state.off" : "router.qos_state.unknown")));
+            else if (m is > 0 && plan is > 0 && l < 0.5 * plan.Value)   // with a measure the ratio is ≈ 1 by construction: the plan is the reference that shows a limit set far too low
+                Add("warning", Loc.T("router.limit_toolow_plan", Cap(d), G(l), G(plan.Value), F0(m.Value)));
             else if (ratio < 0.5)
                 Add("warning", Loc.T("router.limit_toolow", Cap(d), G(l), src, F0(rf)));
             else if (ratio < 0.85)
@@ -140,6 +142,7 @@ public static class RouterQos
         var props = new List<Proposal>();
         if (r is null) return props;
         var (ld, lu) = Limits(r);
+        bool qosOnProposed = false;
         foreach (var (lim, m, dir, cur, plan) in new[] { (ld, meas.Down, "down", r.LimitDown, cfg?.PlanDownMbps), (lu, meas.Up, "up", r.LimitUp, cfg?.PlanUpMbps) })
         {
             // the same reference as Check: the measured speed, else the advertised plan
@@ -159,6 +162,12 @@ public static class RouterQos
                     Justification = Loc.T("router.prop.limit_why", F0(worstDelta), now),
                     Rollback = Loc.T("router.prop.limit_back", now),
                 });
+            }
+            else if (r.QosEnabled == false && !qosOnProposed)
+            {
+                // a sensible limit is already entered but the QoS is off: enabling it is the change, not a new limit
+                qosOnProposed = true;
+                props.Add(new Proposal { Change = Loc.T("router.prop.qos_on", Dir(dir), G(lim.Value)), Justification = Loc.T("router.prop.qos_on_why", F0(worstDelta)), Rollback = Loc.T("router.prop.qos_on_back") });
             }
         }
         if (worstDelta >= 30 && r.QosType != "sqm" && r.SqmAvailable != "no")  // the model has none: do not advise enabling it
@@ -198,7 +207,11 @@ public static partial class Loc
         Add("router.limit_exceeded", "Measured {0} throughput ({1} Mbps) EXCEEDS the configured limit ({2} Mbps): the limit does not apply to this flow (QoS inactive, per-device limit, wrong unit…).", "Débit {0} mesuré ({1} Mbps) DÉPASSE la limite configurée ({2} Mbps) : la limite ne s'applique pas à ce flux (QoS inactive, limite par appareil, mauvaise unité…).");
         Add("router.limit_noeffect", "{0} limit ({1} Mbps) above the {2} ({3} Mbps): it limits nothing, the queue stays in the modem/line.", "Limite {0} ({1} Mbps) supérieure au {2} ({3} Mbps) : elle ne limite rien, la file d'attente reste dans le modem/la ligne.");
         Add("router.limit_toolow", "{0} limit ({1} Mbps) far below the {2} ({3} Mbps): needlessly throttles the connection.", "Limite {0} ({1} Mbps) très inférieure au {2} ({3} Mbps) : bride inutilement la connexion.");
-        Add("router.limit_below", "{0} limit ({1} Mbps) at {2}% of the {3}: acceptable if the goal is to keep the queue empty, at the cost of throughput.", "Limite {0} ({1} Mbps) à {2} % du {3} : acceptable si l'objectif est de garder la file vide, au prix de débit.");
+        Add("router.limit_toolow_plan", "{0} limit ({1} Mbps) far below the advertised plan speed ({2} Mbps), and the measured throughput ({3} Mbps) stays at it: the router caps the connection well under what the plan provides.", "Limite {0} ({1} Mbps) très inférieure au débit annoncé ({2} Mbps), et le débit mesuré ({3} Mbps) s'y tient : le routeur bride la connexion bien en dessous de ce que l'abonnement fournit.");
+        Add("router.prop.qos_on", "Enable the QoS in the router: the {0} limit already entered ({1} Mbps) is then applied.", "Activer la QoS dans le routeur : la limite {0} déjà saisie ({1} Mbps) sera alors appliquée.");
+        Add("router.prop.qos_on_why", "Latency rises by {0} ms under load while the QoS is off: the saved limit protects nothing as long as it is not applied.", "La latence monte de {0} ms en charge alors que la QoS est désactivée : la limite enregistrée ne protège rien tant qu'elle n'est pas appliquée.");
+        Add("router.prop.qos_on_back", "Disable the QoS again and rerun the test to compare.", "Désactiver de nouveau la QoS et refaire le test pour comparer.");
+        Add("router.limit_below","{0} limit ({1} Mbps) at {2}% of the {3}: acceptable if the goal is to keep the queue empty, at the cost of throughput.", "Limite {0} ({1} Mbps) à {2} % du {3} : acceptable si l'objectif est de garder la file vide, au prix de débit.");
         Add("router.limit_unapplied", "{0} limit ({1} Mbps) saved at {2}% of the {3}, but QoS is {4}: whether it is applied is not established, so nothing is concluded about its effect.", "Limite {0} ({1} Mbps) enregistrée à {2} % du {3}, mais la QoS est {4} : son application n'est pas établie, aucune conclusion sur son effet.");
         Add("router.qos_state.off", "off", "désactivée");
         Add("router.qos_state.unknown", "unknown", "inconnue");

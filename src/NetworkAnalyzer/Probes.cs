@@ -291,6 +291,8 @@ public static class Probes
                 }
                 hops.Add(hop);
                 if (reached) break;
+                // a router that refuses ("unreachable", "prohibited") refuses every higher TTL too: the path ends here, the next hops would repeat its address
+                if (hop.Rtts.Count > 0 && hop.Unreachable == hop.Rtts.Count) break;
             }
         }
         catch (PlatformNotSupportedException) { return new TraceResult { Error = "unsupported" }; }

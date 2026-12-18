@@ -66,6 +66,8 @@ public static class Report
         public string Color { get; init; } = "#555";
         public List<(double T, double V)> Pts { get; init; } = new();
         public List<double> Lost { get; init; } = new();
+        /// <summary>Several measures in one column: keep the lowest (a signal: its dips are what matters) instead of the highest (a latency: its peaks).</summary>
+        public bool KeepMin { get; init; }
     }
 
     static int chartSeq;
@@ -116,7 +118,7 @@ public static class Report
             foreach (var (t, v) in s.Pts)
             {
                 int k = (int)((t - t0) / span * cols);
-                buckets[k] = Math.Max(buckets.GetValueOrDefault(k), v);
+                buckets[k] = !buckets.TryGetValue(k, out var prevV) ? v : s.KeepMin ? Math.Min(prevV, v) : Math.Max(prevV, v);
             }
             // One polyline per run of measurements: a hole (a pause, or a stretch with only failures) is not crossed by a line
             // that would suggest a continuous measured evolution. "Hole" = more than 4 usual sampling steps (the series' own
@@ -249,7 +251,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#656d76}.ca
         if (tr.Any(s => s.Pts.Count > 0)) o.Append($"<h3>{E(T("rep.traffic"))}</h3>").Append(SvgChart(tr, d.Started, end, marks, d.Phases, unit: "Mbps", title: T("rep.traffic"))).Append(Legend(tr));
         var dns = new List<ChartSeries> { new() { Name = T("rep.s.dns"), Color = "#1a7f37", Pts = d.S("dns:sys_hit").Where(s => s.Ok && s.V.HasValue).Select(s => (s.T, s.V!.Value)).ToList(), Lost = d.S("dns:sys_hit").Where(s => !s.Ok).Select(s => s.T).ToList() } };
         if (dns[0].Pts.Count > 0 || dns[0].Lost.Count > 0) o.Append($"<h3>{E(T("rep.dns"))}</h3>").Append(SvgChart(dns, d.Started, end, marks, d.Phases, height: 120, title: T("rep.dns"))).Append(Legend(dns));
-        var wf = new List<ChartSeries> { new() { Name = T("rep.s.wifi"), Color = "#8250df", Pts = d.S("wifi:signal").Where(s => s.V.HasValue).Select(s => (s.T, s.V!.Value)).ToList() } };
+        var wf = new List<ChartSeries> { new() { Name = T("rep.s.wifi"), Color = "#8250df", KeepMin = true, Pts = d.S("wifi:signal").Where(s => s.V.HasValue).Select(s => (s.T, s.V!.Value)).ToList() } };
         if (wf[0].Pts.Count > 0) o.Append($"<h3>{E(T("rep.s.wifi"))}</h3>").Append(SvgChart(wf, d.Started, end, marks, d.Phases, height: 110, unit: "%", title: T("rep.s.wifi"), fixedMax: 100)).Append(Legend(wf));
 
         o.Append($"<h2>{E(T("rep.h.measures"))}</h2><table><tr><th>{E(T("rep.th.target"))}</th><th>{E(T("rep.th.state"))}</th><th>{E(T("rep.th.requests"))}</th><th>{E(T("rep.th.loss"))}</th><th>{E(T("rep.th.median"))}</th><th>p95 ms</th><th>{E(T("rep.th.max"))}</th><th>{E(T("rep.th.jitter"))}</th><th>Min ms</th></tr>");

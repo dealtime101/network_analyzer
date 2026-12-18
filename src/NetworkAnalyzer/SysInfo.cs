@@ -56,6 +56,7 @@ public static partial class SysInfo
             try { if (GetBestInterface(BitConverter.ToUInt32(IPAddress.Parse("1.1.1.1").GetAddressBytes(), 0), out var idx) == 0) best = (int)idx; }
             catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         }
+        var routeMetrics = DefaultRouteMetrics();
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || IsFilterInstance(ni.Name)) continue;
@@ -73,12 +74,31 @@ public static partial class SysInfo
                 Ipv6 = ip.UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetworkV6).Select(a => a.Address.ToString()).ToList(),
                 Gw4 = gw4.Length > 0 ? gw4 : null, Gw6 = gw6.Length > 0 ? gw6 : null,
                 Dns = ip.DnsAddresses.Select(a => a.ToString()).ToList(),
-                Metric = index == best ? 0 : 1,
+                // Windows: only the best route's interface is known (and with a full-tunnel VPN it is the VPN, which is no candidate: the physical ones tie at 1);
+                // Linux: the metric of each interface's default route; elsewhere nothing, hence a tie
+                Metric = index == best ? 0 : routeMetrics.TryGetValue(ni.Name, out var rm) ? 1 + rm : 1_000_000,
             });
         }
         var env = Summarize(ifaces);
         env.Platform = PlatformName();
         return env;
+    }
+
+    /// <summary>Linux: metric of the default IPv4 route of each interface, read from /proc/net/route (lowest wins). Empty elsewhere or when unreadable.</summary>
+    static Dictionary<string, int> DefaultRouteMetrics()
+    {
+        var res = new Dictionary<string, int>();
+        if (!OperatingSystem.IsLinux()) return res;
+        try
+        {
+            foreach (var line in File.ReadLines("/proc/net/route").Skip(1))
+            {
+                var f = line.Split('\t', StringSplitOptions.RemoveEmptyEntries);
+                if (f.Length > 6 && f[1] == "00000000" && int.TryParse(f[6], out var m) && (!res.TryGetValue(f[0], out var old) || m < old)) res[f[0]] = m;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return res;
     }
 
     /// <summary>win32 | darwin | linux (the flags are parameters only so that every branch can be tested on one machine).</summary>
@@ -90,7 +110,12 @@ public static partial class SysInfo
     /// (Kind alone cannot tell, it sees neither the status nor the addresses, and files every miniport as plumbing.)</summary>
     static bool IsLiveBuiltInVpn(AdapterInfo i)
         => i.Kind == "virtual" && i.Description.StartsWith("WAN Miniport", StringComparison.OrdinalIgnoreCase) && IsUp(i)
-           && (i.Ipv4.Any(a => !a.StartsWith("169.254", StringComparison.Ordinal)) || i.Ipv6.Any(IsGlobalIpv6OrUniqueLocal));
+           && HasUsableAddress(i);
+
+    /// <summary>An address that can carry traffic: IPv4 other than link-local (169.254/16), or a global / unique-local IPv6.
+    /// An idle adapter only has the link-local ones.</summary>
+    static bool HasUsableAddress(AdapterInfo i)
+        => i.Ipv4.Any(a => !a.StartsWith("169.254", StringComparison.Ordinal)) || i.Ipv6.Any(IsGlobalIpv6OrUniqueLocal);
 
     static bool IsGlobalIpv6OrUniqueLocal(string a)
         => IPAddress.TryParse(a.Split('%')[0], out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && !ip.IsIPv6LinkLocal && !IPAddress.IsLoopback(ip) && !ip.IsIPv6Multicast;
@@ -98,7 +123,7 @@ public static partial class SysInfo
     public static EnvInfo Summarize(List<AdapterInfo> ifaces)
     {
         foreach (var i in ifaces) if (IsLiveBuiltInVpn(i)) i.Kind = "vpn";
-        var vpnUp =ifaces.Where(i => i.Kind == "vpn" && IsUp(i) && (i.Ipv4.Count > 0 || i.Ipv6.Count > 0)).ToList();
+        var vpnUp = ifaces.Where(i => i.Kind == "vpn" && IsUp(i) && HasUsableAddress(i)).ToList();   // a third-party adapter left "Up" without a session only has a link-local address
         var active = Candidates(ifaces).FirstOrDefault();
         var env = new EnvInfo { Interfaces = ifaces, Active = active, Vpn = new VpnInfo { Active = vpnUp.Count > 0, Adapters = vpnUp.Select(i => i.Name).ToList() } };
         if (active is { Kind: "virtual" })
@@ -139,6 +164,7 @@ public static partial class SysInfo
         var notes = new List<string>();
         var cands = Candidates(env.Interfaces);
         if (cands.Count > 1) notes.Add(Loc.T("env.multiple", string.Join(", ", cands.Select(i => i.Name)), cands[0].Name));
+        if (cands.Count > 1 && cands[0].Metric == cands[1].Metric) notes.Add(Loc.T("env.active_uncertain", cands[0].Name));   // no route metric told them apart: the first listed is a guess
         if (env.Active?.BridgedPhysical != null)
             notes.Add(Loc.T("env.bridged", env.Active.Name, env.Active.BridgedPhysical, Loc.T("kind." + env.Active.Kind)));
         if (env.Vpn.Active) notes.Add(Loc.T("env.vpn", string.Join(", ", env.Vpn.Adapters)));
@@ -181,7 +207,7 @@ public static partial class SysInfo
         {
             null => null,
             >= 1 and <= 14 => can6 ? "2.4 GHz / 6 GHz" : "2.4 GHz",
-            >= 36 and <= 177 => "5 GHz / 6 GHz",
+            >= 36 and <= 177 => can6 ? "5 GHz / 6 GHz" : "5 GHz",   // an 802.11n/ac radio cannot be on 6 GHz
             >= 178 and <= 233 => "6 GHz",
             _ => null,
         };

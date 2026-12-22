@@ -1,5 +1,7 @@
 # NetworkAnalyzer — local network analyzer for Windows
 
+> **Archived.** NetworkAnalyzer is now part of [PingTool](https://github.com/dealtime101/ping_tool) (version 1.21.545 and later): the traffic of the PC, the cold DNS test, the Wi-Fi neighbours, the router QoS check and the diagnosis by likely causes are in its HTML report and its test under load. This repository is kept read-only for reference.
+
 Lag diagnosis tool: simultaneous measurements (gateway, 3 independent Internet destinations, a custom destination, DNS, Wi-Fi, the PC's traffic), saturation / bufferbloat test, analysis of the router's QoS configuration (manual entry), exportable HTML report. The web interface is served **on `127.0.0.1` only**, needs no administrator rights, and is available in **English (default) and French** (switch in the header; the choice is remembered). The code, the data formats and the API are in English.
 
 .NET 10 application (Kestrel + one embedded web page, no NuGet dependency at run time). Version history: see `<Version>` in `src/NetworkAnalyzer/NetworkAnalyzer.csproj`.
